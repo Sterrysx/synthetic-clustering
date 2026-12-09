@@ -5,7 +5,7 @@ CART-generated data.
 
 Companion code for the manuscript in `manuscript/`. 144 scenarios crossing
 cluster count, separation, dimensionality, correlation and distribution family;
-72,000 original–synthetic dataset pairs; recovery of the number of groups plus
+720,000 original–synthetic dataset pairs; recovery of the number of groups plus
 three geometric-fidelity metrics.
 
 ## Install
@@ -160,8 +160,7 @@ the committed `results/*.parquet`, which came from the original `m = 100` run.
 
 ## Data
 
-The generated datasets are 2.1 GB (144 original + 14,400 synthetic parquet
-files) and are **not** committed. Three ways to get them, cheapest first:
+The generated datasets are about 21 GB (144 original + 144,000 synthetic parquet files) and are **not** committed. Three ways to get them, cheapest first:
 
 1. **You may not need them.** `results/clustering_results.parquet` and
    `results/khat_fidelity_full.parquet` are committed and contain every number
@@ -186,7 +185,7 @@ step 5 works immediately** — everything above it is already done.
 | | step | command | needs | runtime |
 |---|---|---|---|---|
 | 1 | 144 original datasets | `Rscript R/generate_original.R` | R + packages | ~1 min |
-| 2 | 14,400 synthetic datasets | `Rscript R/generate_synthetic.R` | step 1 | ~9 min |
+| 2 | 144,000 synthetic files | `Rscript R/generate_synthetic.R` | step 1 | ~1.2 h |
 | 3 | recovery of the number of groups | `uv run run-clustering` | steps 1–2 | ~20 min |
 | 4 | fidelity metrics, both $k_{\max}$ rules | `uv run recompute-metrics` | steps 1–2 | **31 min** |
 | 5 | figures + supplementary table | `uv run make-figures`<br>`uv run make-supp-table` | `results/*.parquet` | ~5 s |
@@ -198,7 +197,7 @@ reads the other's output. Step 5 reads only the two committed parquet files.
 Runtimes measured on a 24-core workstation: step 4 at 1,880 s over 20 worker
 processes is the only substantial one. Steps 1–3 are quoted from the original
 study's file timestamps rather than measured directly, so treat them as
-approximate. Step 2 writes 2.1 GB.
+approximate. Step 2 writes about 21 GB.
 
 ## Layout
 
@@ -206,11 +205,11 @@ approximate. Step 2 writes 2.1 GB.
 config.json                    the design grid (N, p, k, rho, sep, m, seeds)
 R/
   generate_original.R          144 OD datasets from the factorial design
-  generate_synthetic.R         14,400 SD datasets via synthpop CART
+  generate_synthetic.R         144,000 SD files (720,000 synthetic datasets) via synthpop CART
 src/synthclust/
   paths.py                     filesystem layout, SYNTHCLUST_DATA override
   clustering_utils.py          detect_optimal_k, quality metrics
-  run_clustering.py            72,000 evaluations -> clustering_results.parquet
+  run_clustering.py            720,000 evaluations -> clustering_results.parquet
   recompute_metrics.py         MCD, MVD, dGini, silhouette, both k_max rules
   make_figures.py              the seven manuscript figures
 manuscript/
@@ -221,8 +220,8 @@ manuscript/
   figures/                     7 figures as pdf + png
   build.sh                     three-pass pdftex + bibtex
 results/
-  clustering_results.parquet   72,000 x 23  recovery results
-  khat_fidelity_full.parquet   72,000 x 25  fidelity metrics, both k_max rules
+  clustering_results.parquet   720,000 x 23  recovery results
+  khat_fidelity_full.parquet   720,000 x 25  fidelity metrics, both k_max rules
 docs/
   REVISION_NOTES.md            every flaw found in the first draft and its fix
   RESPONSE_TO_COMMENTS.md      comment-by-comment reply to the reviewers

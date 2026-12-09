@@ -82,21 +82,19 @@
        $k$-Means and Ward's Linkage}
 
 \author[1]{Oriol Farr\'es Vilar}
-\author[2,5]{Jordi Cort\'es}
+\author[2]{Jordi Cort\'es}
 \author[3]{Xinnuo Chen}
 \author[4]{Victoria L\'opez}
-\author[5]{Daniel Fern\'andez}
+\author[2]{Daniel Fern\'andez}
 
-\affil[1]{Department of Computer Science,
-          Universitat Polit\`ecnica de Catalunya, Barcelona, Spain}
-\affil[2]{Department of Statistics and Operations Research,
-          Universitat Polit\`ecnica de Catalunya, Barcelona, Spain}
+\affil[1]{AI Research Department, XC Gradient, Barcelona, Spain}
+\affil[2]{Research Group in Biostatistics and Bioinformatics (GRBIO),
+          Department of Statistics and Operations Research, and Institute for
+          Research and Innovation in Health (IRIS), Universitat Polit\`ecnica de
+          Catalunya -- BarcelonaTech (UPC), Barcelona, Spain}
 \affil[3]{Department of Statistical Science,
           University College London, London, United Kingdom}
 \affil[4]{CUNEF Universidad, Madrid, Spain}
-% Oct 2026: IRIS affiliation for D. Fern\'andez and J. Cort\'es (Cort\'es also keeps [2])
-\affil[5]{Institute for Research and Innovation in Health (IRIS),
-          Universitat Polit\`ecnica de Catalunya -- BarcelonaTech (UPC), 08028 Barcelona, Spain}
 
 \abstract{\input{abstract}}
 
@@ -106,7 +104,7 @@
 \maketitle
 
 % =====================================================================
-\section{Introduction}
+\section{Introduction}\label{sec:intro}
 % =====================================================================
 
 Synthetic data are artificial records produced by a generative model fitted to
@@ -184,30 +182,50 @@ partitions. Distortion that a generator introduces into local geometry may
 therefore appear in a clustering analysis before it appears in a resemblance
 check.
 
-This article asks whether CART-based sequential synthesis, the default
-non-parametric engine of \texttt{synthpop} \citep{nowok2016} and a widely used
-method for tabular data, preserves the structure that clustering relies on.
-This study extends the line of inquiry opened by \blindalt{\citet{anon2025}}{\citet{chen2025}}, which
-established a simulation harness for this question but restricted attention to
-$k$-means on Normal data and relied on a resemblance statistic that proved
-insensitive to structural quality. We broaden the scope in three directions: a
-second clustering method, Ward's linkage, which shares the within-cluster
-sum-of-squares criterion of $k$-means but optimises it by greedy agglomeration;
-a skewed distribution family that exposes the axis-aligned behaviour of
-tree-based synthesis; and a set of structural metrics that compare the
+Clustering has so far entered the synthetic-data literature in two roles,
+neither of which addresses this question directly. In the first, it serves as a
+device for measuring general utility: \citet{woo2009} cluster the merged
+original and masked records and measure how evenly each cluster mixes the two
+sources, so that a well-mixed partition indicates that the two datasets are
+hard to distinguish. The partition itself is not the object of interest, and
+the measure does not reveal whether an analyst who clusters the release would
+reach the conclusions supported by the original data. In the second role,
+clustering is one of the downstream analyses checked in applied studies:
+\citet{qian2024} compare the BIC profiles of $k$-means on real and synthetic
+biobank data to judge whether an analyst would select the same number of
+clusters, and \citet{vidiella2025} compare the partitions obtained from real and
+synthetically augmented wearable data under different \texttt{synthpop}
+settings. Such checks are informative for the dataset at hand, but they rest on
+a single real dataset whose structure is unknown and lack a reference for how
+much disagreement sampling variability alone would produce. What is missing is
+a systematic evaluation of the specific utility of synthetic data for
+clustering, under controlled conditions with known structure, that separates
+the distortion introduced by the generator from the difficulty of the
+clustering problem and from the instability of the estimator.
+
+This article asks whether CART-based sequential synthesis \citep{reiter2005},
+the default non-parametric engine of \texttt{synthpop} \citep{nowok2016} and a
+widely used method for tabular data \citep{drechslerreiter2011}, preserves the
+structure that clustering relies on. A preliminary study
+\blindalt{\citep{anon2025}}{\citep{chen2025}} set up a simulation framework for
+this question but was restricted to $k$-means on Normal data. We extend it in
+four directions: a second clustering method, Ward's linkage, which shares the
+within-cluster sum-of-squares criterion of $k$-means but optimises it by greedy
+agglomeration; a skewed distribution family that exposes the axis-aligned
+behaviour of tree-based synthesis; a set of structural metrics that compare the
 partition recovered from the synthetic data with the partition recovered from
-the original data.
+the original data; and a bootstrap reference that separates the distortion
+introduced by the generator from the ordinary resampling instability of the
+clustering estimate.
 
 Whether a synthetic dataset leads the analyst to the same number of clusters
 as the original is a question about the stability of cluster analysis under
 perturbation, a topic with an extensive resampling literature
-\citep{benhur2002,dudoit2002,tibshirani2005,hennig2007,luxburg2010}. We use
-that literature to calibrate our agreement measure: the reference point is not
+\citep{benhur2002,dudoit2002,tibshirani2005,hennig2007,luxburg2010}. This literature motivates the bootstrap reference introduced above: the reference point is not
 perfect agreement but the agreement obtained when the synthetic data are
 replaced by a bootstrap resample of the original.
 
-The utility of synthetic data for clustering analysis is assessed through three
-main objectives. First, to determine whether CART-synthesised data preserve the
+The utility of synthetic data for clustering analysis is assessed through four main objectives. First, to determine whether CART-synthesised data preserve the
 structure needed to recover the number of clusters, and how this depends on
 separation, number of groups, dimensionality, feature correlation and
 distribution family. Second, to determine whether the cluster structure is
@@ -215,7 +233,10 @@ preserved beyond the number of clusters: how much fidelity of centroid
 location, within-group dispersion and group sizes is lost under synthesis, and
 which design factors drive that loss. Third, to determine whether partitioning
 and hierarchical methods respond similarly to synthetic distortion, or whether
-one is systematically more robust than the other. We address these questions
+one is systematically more robust than the other. Fourth, to establish a
+reference against which such losses can be judged, by separating the
+distortion attributable to the generator from the variability that resampling
+the original data would produce on its own. We address these questions
 with a factorial simulation. For each scenario, several original datasets are
 simulated from a mixture with known group structure, and each original dataset
 is then synthesised many times with CART. We compare the number of clusters
@@ -311,8 +332,12 @@ if it lies at distance at least $\sigma$ from all centroids already placed.
 The centroids are drawn afresh for every original dataset. Within-component
 covariance equals the $p \times p$ correlation matrix $\bR$ with unit diagonal
 and off-diagonal entries $\rho$, giving uncorrelated (spherical) components at
-$\rho = 0$ and correlated (elliptical) components at $\rho = 0.4$; separation
-is therefore expressed in units of the within-component standard deviation. In
+$\rho = 0$ and correlated (elliptical) components at $\rho = 0.4$; separation is therefore expressed in units of the within-component standard deviation. At
+$\sigma = 0.1$ the centroids lie within two tenths of a within-component
+standard deviation of one another, so the mixture is practically
+indistinguishable from a single component. This level acts as a near-null
+condition with no recoverable group structure, in which agreement reflects only
+how consistently the estimator behaves on unstructured data. In
 the \emph{Normal} family, components are multivariate Gaussian with mean
 $\bmu_j$ and covariance $\bR$. In the \emph{Gamma} family, independent Gamma
 variates (shape $=1.5$, rate $=5$) are standardised to zero mean and unit
@@ -336,7 +361,13 @@ crossing all five gives $3 \times 4 \times 3 \times 2 \times 2 = 144$
 scenarios. For each scenario, $n = 5$ independent original datasets are
 simulated, and each original dataset is synthesised $m = 1000$ times, resulting
 in $144 \times 5 \times 1000 = 720{,}000$ synthetic-versus-original
-evaluations.
+evaluations. The allocation of many synthetic draws to few original datasets
+reflects the target of the study, the distortion that synthesis introduces
+given an original dataset; variation between original datasets enters through
+the 144 scenarios and the $n = 5$ replicates, and all inferential comparisons
+use the scenario as the unit (Section~\ref{sec:analysis}). A replication with
+$n = 50$ original datasets per scenario is reported in Supplementary
+Section~S12.
 
 \begin{table}[!tbp]
 \centering
@@ -346,11 +377,11 @@ evaluations.
          each, the design yields 720{,}000 evaluations.}
 \label{tab:design}
 \small
-\begin{tabular}{llp{6.2cm}}
+\begin{tabular}{llp{5.9cm}}
 \toprule
 Factor & Levels & Rationale \\
 \midrule
-Separation $\sigma$      & $0.1,\,2,\,6,\,10$ & Spans overlapping to clearly
+Min.\ centroid distance $\sigma$ & $0.1,\,2,\,6,\,10$ & Spans overlapping to clearly
   distinct groups; tests how much separation between groups is needed before
   synthesis can preserve the structure. \\
 Number of groups $k$     & $2,\,3,\,4$        & More groups increase the
@@ -414,8 +445,7 @@ algorithms.
 
 \paragraph{Software and seeds.}\label{sec:software} Original data were generated and synthesised
 under \textsf{R} 4.3 \citep{rcore2024} with \texttt{synthpop} 1.9.2
-\citep{nowok2016}, \texttt{mvtnorm} 1.4.2 and \texttt{arrow} 25.0.0; the
-\texttt{rpart} version of that run was not recorded, and the synthetic draws
+\citep{nowok2016}, \texttt{mvtnorm} 1.4.2 and \texttt{arrow} 25.0.0, and the synthetic draws
 were reproduced bit for bit with \texttt{rpart} 4.1.24 under \textsf{R} 4.3.3.
 Clustering and evaluation used Python 3.12 with \texttt{scikit-learn} 1.9.0
 \citep{pedregosa2011}, \texttt{numpy} 2.5.1, \texttt{scipy} 1.18.0,
@@ -431,7 +461,8 @@ is reproduced only under the \texttt{en\_US.UTF-8} collation (the C collation
 gives a different index), and the distributed per-scenario seed table records
 $g$ explicitly. Every $k$-means fit, on original and synthetic data alike, uses
 \texttt{random\_state = 42} with ten initialisations, so the original and
-synthetic fits share their starting points. Refitting the synthetic data with
+synthetic fits share the same random-number stream, although their starting
+centroids differ because they are drawn from different data. Refitting the synthetic data with
 independent seeds (replicate 1 and the first 20 draws of every scenario,
 2{,}880 pairs) left $\hat{k}_S$ unchanged in $95.7\%$ of pairs and changed AG
 by less than $0.001$ ($0.832$ versus $0.831$) and MCD, MVD and $\Delta G$ by at
@@ -558,14 +589,27 @@ original dataset in the scaled coordinates, where $\bmu_{g_i}$ is the mean of
 the planted group of observation $i$. We also report $\mathrm{MVD}/p$, since
 $v_j$ is a sum over the $p$ coordinates.
 
+\paragraph{Partition agreement (ARI).} To measure whether the same
+observations are grouped together, without any correspondence between original
+and synthetic records, each synthetic dataset is partitioned at the planted
+$k$, every original observation is assigned to the nearest cluster mean of the
+synthetic partition, and the adjusted Rand index (ARI; \citealp{hubert1985})
+compares this assignment with the partition of the original data
+\citep{dudoit2002,tibshirani2005}. ARI equals $1$ for identical partitions and
+is close to $0$ for chance agreement. Because a Ward partition is not a
+nearest-centroid one, its ceiling, the ARI between the original Ward partition
+and its own transfer, is below $1$.
+
 \subsection{Bootstrap null}
 \label{sec:null}
 
 Proper synthesis in \texttt{synthpop} first draws a bootstrap sample of the
 original data and then fits the CART models to it. A bootstrap resample of the
-original data is therefore the synthesis procedure without the tree step, and
-it is the natural reference for how much disagreement ordinary resampling
-alone produces. For each of the 720 original datasets we draw $B = 30$
+original data is therefore the synthesis procedure without the tree step. Equivalently, if
+every leaf contained a single observation, sequential CART would reproduce the
+rows of the bootstrap sample one by one, so the bootstrap is the limiting case
+of the synthesiser in which the trees impose no smoothing; the difference
+between the two isolates the effect of the leaf structure. For each of the 720 original datasets we draw $B = 30$
 bootstrap resamples of its $N$ rows, apply the scaler fitted on the original
 data unchanged, and run the same silhouette scan, giving estimates
 $\hat{k}_{b}$, $b = 1,\dots,B$. The bootstrap agreement
@@ -585,8 +629,9 @@ excess of an observed metric over its floor is the part of the distortion
 attributable to CART beyond resampling. Resample $b$ of original dataset $r$
 in scenario $s$ is drawn with the \texttt{numpy} generator seeded by
 $(20260929, s, r, b)$, and the same resample is used for both algorithms, so
-that the comparison between methods is paired. With $B = 30$, the Monte Carlo
-standard error of a scenario-level $\mathrm{AG}_0$ is at most about $0.04$.
+that the comparison between methods is paired. With $B = 30$, the Monte Carlo standard error of a scenario-level $\mathrm{AG}_0$ is at most
+about $0.04$ for a single scenario and at most about $0.003$ for the overall
+value, well below the overall excesses reported in Section~\ref{sec:excess}.
 
 \subsection{Statistical analysis}
 \label{sec:analysis}
@@ -604,7 +649,11 @@ comparisons, and comparisons of each method with its bootstrap null, use
 Wilcoxon signed-rank tests across the 144 scenario-level means; scenarios with
 equal means are dropped as ties. To rank the design factors, we fit a
 main-effects linear model to the 720 replicate-level agreement proportions
-(one per original dataset) and report partial $\eta^2$ for each factor.
+(one per original dataset) and report partial $\eta^2$ for each factor. No adjustment for multiple
+comparisons is made; the $p$-values are intended as descriptive measures of how
+consistently one method outperforms the other across the design cells, not as
+confirmatory tests, and conclusions rest on the overall comparisons and on
+their consistency across strata.
 
 For visualisation we use the two-dimensional scenarios, plotting the
 standardised features against each other; no dimensionality reduction is
@@ -656,7 +705,7 @@ fidelity metrics quantify below.
 \caption{Normal (spherical) components: geometry largely preserved under
   synthesis. Top row, original data: (a) true group labels, (b) $k$-means
   partition, (c) Ward partition. Bottom row, the corresponding CART synthetic
-  dataset: (d) synthetic group label, (e) $k$-means partition, (f) Ward
+  dataset: (d) synthetic data, (e) $k$-means partition, (f) Ward
   partition. The data shown are replicate 1 of the scenario $k = 2$, $p = 2$,
   $\rho = 0$, $\sigma = 2$ and its first synthetic draw; axes are the two
   standardised features. In the partition panels, colours are matched across
@@ -730,9 +779,9 @@ problem, which synthesis reproduces, rather than in synthesis itself. The
 partial $\eta^2$ values from the main-effects model make the contrast
 explicit: for the planted reference, separation ($0.565$ for $k$-means,
 $0.577$ for Ward) and $k$ ($0.287$ and $0.357$) dominate, whereas for
-agreement with the original data separation ($0.245$ and $0.229$) is followed
-by correlation ($0.141$ and $0.075$) and distribution family ($0.019$ and
-$0.105$), with $k$ below $0.001$. For agreement, however, the main effects
+agreement with the original data separation ($0.245$ and $0.229$) is followed by correlation and distribution family, in that order for $k$-means
+($0.141$ and $0.019$) and in the reverse order for Ward ($0.075$ and $0.105$),
+with $k$ below $0.001$. For agreement, however, the main effects
 explain only a third of the variation ($R^2 = 0.340$ and $0.349$); adding all
 two-way interactions raises $R^2$ to $0.606$ and $0.605$, with large
 correlation-by-separation terms ($0.282$ and $0.179$), so the ranking
@@ -743,9 +792,8 @@ under both references.
 \begin{figure}[t]
 \centering
 \includegraphics{figures/fig_recovery.pdf}
-\caption{Cluster-count agreement between synthetic and original data, against
-  separation and stratified by the true number of groups, under two reference
-  conventions: (a) agreement with the number of groups planted by the
+\caption{Cluster-count agreement of the synthetic data with two references,
+  against separation and stratified by the true number of groups: (a) agreement with the number of groups planted by the
   simulation ($\mathrm{RR}$); (b) agreement with the number the same
   algorithm recovers from the original data ($\mathrm{AG}$). The separation
   levels are shown as categories because they are not equally spaced; the
@@ -819,6 +867,9 @@ resample of the original fails to reproduce $\hat{k}_R$ in $12.9\%$ of cases
 for $k$-means and $17.4\%$ for Ward. Two independent original datasets
 from the same scenario, a coarser reference that also changes the centroid
 geometry, agree in $0.801$ and $0.767$ of pairs (Supplementary Section~S4).
+Synthetic agreement thus lies between the two references: below that of a
+bootstrap resample, but above that of an independent sample from the same
+population.
 
 \begin{table}[!tbp]
 \centering
@@ -844,6 +895,17 @@ $\sigma = 0.1$ to $0.090$ and $0.095$ at $\sigma = 10$, and mean variance
 difference falls from $0.353$ and $0.613$ to $0.112$ and $0.133$. Observed
 values are lower for $k$-means in 133 of the 144 scenarios for MCD, in all 144
 for MVD and in 138 for $\Delta G$ (paired Wilcoxon $p < 10^{-20}$ for each).
+
+Partition-level agreement leads to the same conclusion (Supplementary
+Section~S10). The adjusted Rand index between the original partition and the
+partition transferred from the synthetic data is $0.826$ for $k$-means and
+$0.663$ for Ward, below its bootstrap null ($0.862$ and $0.674$) by $0.036$ and
+$0.011$ (Wilcoxon $p = 8.1 \times 10^{-25}$ and $p = 1.5 \times 10^{-19}$).
+Synthesis therefore moves observations between groups beyond what resampling
+does, and it does so more for $k$-means ($p = 4.6 \times 10^{-18}$), mainly
+where the groups overlap ($\sigma \le 2$). The levels of the two methods are not
+directly comparable, because the ceiling of the transferred Ward partition is
+only $0.798$.
 
 Most of this distortion, however, is already produced by resampling.
 Bootstrap resampling alone reproduces $0.222$ of the $0.303$ observed MCD for
@@ -958,9 +1020,8 @@ where this penalty comes from. For Ward, the null already contains it:
 $\mathrm{AG}_0$ is $0.515$ for Gamma and $0.773$ for Normal data at
 $\sigma = 0.1$, so the low agreement of Ward on skewed, overlapping data is an
 instability of its silhouette estimate that synthesis inherits, and the
-Gamma excess is small at every separation (between $-0.041$ and $-0.004$). For
-$k$-means the null is higher on Gamma data ($0.788$ at $\sigma = 0.1$ and
-$0.726$ at $\sigma = 2$), and the loss attributable to CART is largest exactly
+Gamma excess is small at every separation (between $-0.041$ and $-0.004$). For $k$-means the null on Gamma data is much higher than for Ward ($0.788$ versus
+$0.515$ at $\sigma = 0.1$ and $0.726$ versus $0.623$ at $\sigma = 2$), and the loss attributable to CART is largest exactly
 there ($-0.086$ and $-0.078$).
 
 This addresses the first objective. CART preserves the structure needed to
@@ -1057,8 +1118,8 @@ strongly correlated ($r = 0.77$). As in the simulation, the data were
 standardised with the means and standard deviations of the original, and
 $m = 1000$ synthetic datasets were generated with the settings of the
 simulation: CART with proper synthesis and a minimum leaf size of ten, with the
-variables synthesised in the order glucose, insulin and SSPG and the clinical
-class last. The bootstrap null used $B = 1000$ resamples of the original rows.
+variables synthesised in the order in which they appear in the distributed data
+(glucose, insulin, SSPG) and the clinical class last. The bootstrap null used $B = 1000$ resamples of the original rows.
 Uncertainty is Monte Carlo uncertainty over draws only (\textsf{R} 4.5.3,
 \texttt{synthpop} 1.9.3, \texttt{rpart} 4.1.27; evaluation with the code of the
 simulation). In the synthetic data the block artefact of
@@ -1081,21 +1142,23 @@ reproduce $\hat k = 2$ in $62.9\%$ of draws for $k$-means and $63.2\%$ for Ward
 draws, $58$ versus $61$ discordant draws, $p = 0.85$). Resampling the original
 rows gives almost the same agreement ($\mathrm{AG}_0 = 0.667$ and $0.637$), so
 the excess over the null is $-0.038$ for $k$-means and $-0.005$ for Ward (Monte
-Carlo standard error $0.021$), neither distinguishable from zero.
+Carlo standard error $0.021$), neither distinguishable from zero. This depends
+on the order of synthesis. Across the six possible orders, the excess ranges
+from $-0.116$ to $-0.017$ for $k$-means and from $-0.136$ to $+0.005$ for Ward,
+and is largest when glucose area, the variable most strongly related to the
+group structure, is synthesised last (Supplementary Section~S11). Even then,
+the loss attributable to CART remains smaller than the instability already
+present under resampling ($1 - \mathrm{AG}_0 = 0.333$ and $0.363$).
 
 The partition-level metrics use the clinical $k = 3$, the analogue of the
-planted $k$ in the simulation. To measure whether the same patients are grouped
-together without matching synthetic to original records, each synthetic dataset
-is partitioned with $k = 3$, every original patient is assigned to the nearest
-of its cluster means \citep{dudoit2002,tibshirani2005}, and the adjusted Rand
-index (ARI; \citealp{hubert1985}) compares this assignment with the original
-partition of the same $145$ patients. ARI is $1$ for identical partitions and
-near $0$ for chance agreement; for Ward, whose partition is not a
-nearest-centroid one, the ceiling is $0.955$, which the bootstrap null
-includes.
+planted $k$ in the simulation. Partition agreement is measured by the
+transferred ARI of Section~\ref{sec:metrics}; for Ward its ceiling on these
+data is $0.955$, which the bootstrap null includes.
 
-All metrics show the same qualitative pattern as the simulation, with mostly
-larger magnitudes (Table~\ref{tab:case}). Every geometric metric exceeds its
+All metrics show the same qualitative pattern as the simulation, with mostly larger magnitudes (Table~\ref{tab:case}). The larger magnitudes
+are expected: with $N = 145$ and a minimum leaf size of ten, each tree has at
+most $14$ leaves, so the synthesiser partitions the data far more coarsely than
+at $N = 1000$. Every geometric metric exceeds its
 bootstrap floor for both methods by more than four Monte Carlo standard errors.
 ARI is $0.856$ for $k$-means and $0.797$ for Ward, below its bootstrap null by
 $0.066$ and $0.040$: synthesis also moves patients between groups beyond what
@@ -1114,11 +1177,9 @@ data does not appear here. This is consistent with its explanation: $k$-means
 is only slightly more stable under resampling ($\mathrm{AG}_0$ $0.667$ versus
 $0.637$; exact McNemar test on the paired resamples, $86$ versus $56$
 discordant, $p = 0.015$), and synthesis removes that margin (AG $0.629$ versus
-$0.632$). In all six orders of the three variables
-(Supplementary Section~S11) every geometric excess is positive, every ARI
-excess negative and the AG of the two methods within $0.05$; count agreement
-falls furthest below its null when glucose area is synthesised last (AG excess
-down to $-0.12$ for $k$-means and $-0.14$ for Ward).
+$0.632$). In all six orders every geometric excess is positive,
+every ARI excess negative and the AG of the two methods within $0.05$
+(Supplementary Section~S11).
 
 \begin{figure}[t]
 \centering
@@ -1175,11 +1236,12 @@ Normal data ($0.869$ versus $0.890$). The bootstrap null shows that this
 advantage reflects the greater stability of the $k$-means estimate of $k$
 under resampling ($\mathrm{AG}_0$ $0.871$ versus $0.826$), not smaller damage
 from CART: the agreement lost to synthesis beyond resampling is small for
-both methods ($0.032$ and $0.016$) and, if anything, slightly larger for
-$k$-means. The geometry tells the same story. $k$-means shows lower centroid,
+both methods ($0.032$ and $0.016$) and slightly larger for $k$-means, a
+difference confirmed by the replication with $n = 50$ (Supplementary
+Section~S12) and by partition-level agreement (Section~\ref{sec:geometry}). The geometry tells the same story. $k$-means shows lower centroid,
 dispersion and cluster-size distortion on synthetic data, but most of each
 metric is reproduced by resampling alone, and the excess attributable to CART
-is not smaller for $k$-means (larger for MCD, equal or nearly equal for MVD, $\Delta G$ and RVD). For an applied analyst, the practical implication is that the choice of
+is not smaller for $k$-means (larger for MCD and ARI, equal or nearly equal for MVD, $\Delta G$ and RVD). For an applied analyst, the practical implication is that the choice of
 algorithm matters more for the fidelity of a synthetic-data analysis than
 accuracy against a ground truth would suggest, and that the reason is the
 stability of the estimator rather than the generator.
@@ -1221,16 +1283,15 @@ The study extends \blindalt{\citet{anon2025}}{\citet{chen2025}} in three ways: a
 shares the criterion of $k$-means but optimises it differently, a skewed
 distribution family that exposes tree-synthesis artefacts, and structural
 metrics that compare partitions recovered from the original and synthetic
-data. It should be distinguished from the cluster-based utility measure of
-\citet{woo2009}, which clusters the merged original and masked records and
-measures how well each cluster mixes the two sources; that measure uses
-clustering as a device for general utility, whereas we ask whether a
-clustering analysis of the release reproduces the analysis of the original.
-The conclusion that CART is a reasonable default for well-behaved data but
-degrades on skewed distributions is consistent with the broader
-\texttt{synthpop} literature \citep{nowok2016,snoke2018}, and the qualitative
-block artefact matches the known axis-aligned bias of sequential tree
-synthesis. The finding that utility rankings depend on the downstream task
+data. Unlike the
+cluster-based measure of \citet{woo2009}, which uses clustering as a device
+for general utility (Section~\ref{sec:intro}), we ask whether a clustering analysis of the
+release reproduces the analysis of the original.
+The block
+artefact of Figs.~\ref{fig:normal}--\ref{fig:gamma} is a direct consequence of
+the piecewise-constant structure that sequential tree synthesis imposes
+(Eq.~\eqref{eq:cart}), and our results show that its effect on clustering is
+strongest on skewed data. The finding that utility rankings depend on the downstream task
 echoes benchmarking work in the health-records setting
 \citep{yan2022,elemam2022}, where the same generator changes position depending
 on which analysis is used to score it, and an applied study of wearable
@@ -1287,7 +1348,9 @@ data-generating processes. The generator is limited to CART with a single
 parameterisation (minimum leaf size ten, fixed variable order) and the
 algorithms to $k$-means and Ward. Sample size was fixed at $N = 1000$ in the
 simulation, so small-sample behaviour is examined only through the case study
-($N = 145$). The number of groups is selected by the
+($N = 145$). We assess utility only: the disclosure risk of the synthetic
+releases is not evaluated, although settings that would reduce the distortion
+documented here, such as smaller leaves, generally increase it. The number of groups is selected by the
 silhouette criterion over $\hat{k} \ge 2$, so a single-cluster solution can
 never be chosen, even when the groups overlap so strongly that one cluster is
 the most reasonable description; other selection rules \citep{milligan1985}
@@ -1351,90 +1414,37 @@ is to model the discrepancy $\Delta$ of Eq.~\eqref{eq:discrepancy} directly as
 a learned function of the design factors, turning the utility surface itself
 into a predictive tool.
 
-As a concrete next step, we propose applying the same comparison to the
-wearable dataset described in
-\citet{vidiella2025}\blindhide{, to which we have direct access}. Beyond providing a second and larger real-data test of the present design, this dataset
-would allow a comparison that neither study can perform alone. The present work
-evaluates synthesis as substitution, in which the synthetic dataset replaces
-the original. The applied study instead evaluates augmentation, in which the
-synthetic records are appended to the real ones and the union is clustered.
-These are different operations, and their effects are currently confounded
-with sample size: doubling the number of observations alters neighbourhood
-parameters and silhouette values independently of any distortion introduced by
-the generator. A three-way comparison of the partitions recovered from the real
-data, from the synthetic data alone, and from the augmented set, evaluated with
-the same metrics used here, would separate the effect of the generator from
-the effect of the additional sample. It would also make it possible to test
-whether the parameterisation of the generator, rather than the generator
-itself, accounts for the block artefact documented in this paper, since the
-applied study reports a substantial improvement in utility after replacing
-CART with conditional inference trees \citep{hothorn2006} and increasing the
-minimum leaf size. We regard this comparison as a natural continuation of the
-present study and as a practical way of establishing which of its conclusions
-generalise beyond the simulated setting.
+A natural next step is to apply the same comparison to the wearable dataset of
+\citet{vidiella2025}. That study evaluated augmentation, in which synthetic
+records are appended to the real ones before clustering, rather than the
+substitution studied here; because augmentation also changes the sample size,
+a three-way comparison of the partitions recovered from the real, synthetic and
+augmented data would separate the effect of the generator from that of the
+additional sample. It would also show whether the improvement reported there
+after replacing CART with conditional inference trees and a larger minimum leaf
+size removes the block artefact documented in this paper.
 
 % =====================================================================
 \section{Conclusions}
 % =====================================================================
 
-% VL-EDIT (sentence 1 rewritten: the contribution is presented as empirical,
-% as proposed in item MO3; the claim that the framework "does not depend on
-% the simulation" is replaced by a narrower statement)
-The contribution of this study is empirical, but the comparison it uses is not
-tied to the simulation that illustrates it.
-The quantity $\Delta(\theta_R, \theta_S)$ is defined for any reference dataset
-and any generator, and the five factors varied here all have empirical
-counterparts: separation corresponds to how distinct the underlying groups
-are, the number of groups to the number of latent subpopulations,
-dimensionality to the number of recorded variables, correlation to the
-dependence between features, and the distribution family to the shape of the
-observed densities.
-% VL-EDIT (replaces "in an applied dataset they can be measured": k and sigma
-% are properties of an unknown partition and cannot be measured directly)
-In an applied dataset, dimensionality, feature correlations and marginal
-skewness can be computed directly, whereas the number of groups and their
-separation are properties of an unknown partition and can at best be
-estimated.
-% VL-EDIT (replaces "the framework can be transferred to real data without
-% modification")
-Transferring the comparison to real data therefore requires two adaptations:
-the planted partition must be replaced by a reference obtained from the
-original data, and agreement must be calibrated against a resampling null, as
-done here.
-% CS-EDIT (case study added; for Victoria's review together with the VL-EDITs)
-The diabetes case study (Section~\ref{sec:case}) makes both adaptations and
-reproduces the pattern of the simulation: agreement in the number of groups
-stays close to its resampling reference, while CART adds distortion to every
-geometric metric. Larger and more varied datasets would be informative rather
-than merely confirmatory.
-% VL-EDIT (the uncited empirical claims "routinely show correlations above
-% 0.95" and "skewness values considerably higher" are reworded as
-% possibilities)
-Real datasets may occupy regions of the design space that the present grid
-does not reach, for example correlations between related features well above
-the maximum of $\rho = 0.4$ examined here, or stronger skewness than the Gamma
-family produces.
-They also exhibit properties the simulation excludes altogether, such
-as strongly unbalanced group sizes, ambiguous missingness in which a zero may
-indicate either genuine inactivity or a non-worn device, and heterogeneity
-between individuals. Each of these is a plausible source of additional
-distortion under sequential tree synthesis, and each would help to refine the
-conclusions reported here. We consider the unbalanced case particularly
-relevant, because the group-balance error $\Delta G$ and the hypothesis that
-the $k$-means criterion understates imbalance can only be fully tested when a
-substantial imbalance is present in the reference data.
-
-Within the region of the design space studied here, synthetic data generated
-with CART can reproduce the appearance of clustering structure while subtly
+Within the region of the design space studied here, data synthesised by
+sequential CART reproduce the appearance of cluster structure while subtly
 reshaping its geometry. Both algorithms recover well-separated structure
 reliably and struggle together when groups overlap. Where they diverge is in
-how often each reproduces, on synthetic data, the number of groups it would
-have found on the original data: $k$-means does so more often, on skewed data
-and not on Normal data, because its estimate is more stable under any
-resampling, not because CART damages it less. The utility of synthetic data for
-clustering is therefore best understood not as a property of the data but as a
-property of the data--generator--algorithm triple, to be verified against a
-resampling reference rather than assumed.
+how often each reproduces, on synthetic data, the number of groups it would have
+found on the original data: $k$-means does so more often on skewed data, and not
+on Normal data, because its estimate is more stable under any resampling, not
+because CART damages it less. Beyond resampling, CART adds a small but
+systematic distortion to the location, dispersion and membership of the groups,
+which an internal index such as the silhouette does not detect.
+
+The comparison used here is not tied to the simulation. It requires only a
+reference partition obtained from the original data and a resampling null, both
+available for any real dataset, as the diabetes case study illustrates. The
+utility of synthetic data for clustering is therefore best understood not as a
+property of the data but as a property of the data--generator--algorithm
+triple, to be verified against a resampling reference rather than assumed.
 
 \backmatter
 
@@ -1467,8 +1477,7 @@ objectives, and the computational cost of the study.
   from a single configuration file and can be re-executed end to end.
 
 \noindent \textbf{Author contributions:} \blindalt{Given on the separate
-  title page (removed for anonymous review).}{[To be completed by the
-  authors.]}
+  title page (removed for anonymous review).}{Oriol Farr\'es Vilar: Conceptualization, Methodology, Software, Formal analysis, Investigation, Visualization, Writing -- original draft. Jordi Cort\'es: Supervision, Writing -- review \& editing. Xinnuo Chen: Investigation (preliminary study), Writing -- review \& editing. Victoria L\'opez: Writing -- review \& editing. Daniel Fern\'andez: Supervision, Writing -- review \& editing.}
 
 \bibliography{refs}
 

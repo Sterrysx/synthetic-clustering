@@ -333,3 +333,28 @@ version; ARI scope as is; page count left at the limit; pending declarations ass
   "beyond the single case study" for real data, anonymised thesis citation, competing interests, IRIS
   affiliations. Now 2 pages. Remaining placeholders: date, editor, corresponding author.
 * Pages: main_blind 50, supplementary_blind 23, main_named 34, supplementary_named 17, cover letter 2.
+
+## Addendum 5 (Nov 2026): Jordi's line-by-line review (main_named_jc.pdf, 38 comments)
+
+All 38 comments applied as written, except where noted:
+* Affiliations merged into one GRBIO/DEIO/IRIS (UPC) line for J. Cortés and D. Fernández (now [2]).
+* Abstract replaced by Jordi's version (147 words). "68-88%" checked: floor/observed 0.684-0.877 (MCD, MVD).
+* Introduction: new gap paragraph (Woo 2009, Qian 2024, Vidiella & López 2025); "This article asks" paragraph
+  rewritten (Reiter 2005; Drechsler & Reiter 2011; Chen 2025 as preliminary study, anonymised in the blind
+  build); four objectives. New references reiter2005, drechslerreiter2011, qian2024 (CrossRef/publisher
+  checked; Qian et al. checked for the BIC/k-means claim).
+* sigma = 0.1 sentence: "within a tenth" corrected to "within two tenths" (centroids are sigma to 2 sigma apart).
+* Table 1: "Separation" -> "Min. centroid distance".
+* Seeds (comment 12): the AI comment is correct (k-means++ draws starting centroids from each dataset); text
+  changed to "share the same random-number stream, although their starting centroids differ".
+* rpart sentence removed; ARI definition in Section 2.4; bootstrap as limiting case of CART; overall MC SE
+  "at most about 0.003" (computed: 0.0016 and 0.0017; 0.003 is the binomial upper bound); no-multiplicity
+  sentence; eta^2 sentence; Fig. 3 caption; synthetic agreement between the two references; ARI paragraph in
+  Section 3.4 (values from results/ari_summary.json); Ward Gamma nulls 0.515 and 0.623 added.
+* Case study: synthesis order sentence, order-range sentence (-0.116 to -0.017; -0.136 to +0.005;
+  1 - AG0 = 0.333, 0.363), ARI paragraph shortened, 14-leaf sentence, six-orders sentence shortened.
+* Discussion: "confirmed by n = 50 and ARI", "MCD and ARI", Woo sentence shortened, block-artefact sentence.
+  Limitations: disclosure-risk sentence. Future work shortened. Conclusions replaced.
+* README: 72,000 -> 720,000 pairs and other stale m = 100 counts (14,400 files, 2.1 GB).
+* Layout: referee margins 30 mm -> 25 mm (1 in); with Jordi's additions the blind build was 52 pages at
+  30 mm, now 48 (limit 50). No text was cut.

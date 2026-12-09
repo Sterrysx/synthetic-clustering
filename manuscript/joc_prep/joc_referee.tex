@@ -18,8 +18,8 @@
 %       keywords, headings, captions and table bodies are >= 12 pt;
 %    3. sets double spacing for 12 pt (\setstretch{1.655}: 14.5 pt x 1.655
 %       = 24 pt baseline = 2 x 12 pt) and double-spaced captions;
-%    4. resets the page to A4, single column, 30 mm margins on all sides
-%       (text block 150 mm x 237 mm), no binding offset.
+%    4. resets the page to A4, single column, 25 mm (1 in) margins on all sides
+%       (text block 160 mm x 247 mm), no binding offset.
 %  Works with or without the `referee' option (setspace is loaded here too).
 %  Table bodies are 12 pt but single-spaced inside the tabular (setspace
 %  default for floats); set \jocdoublefloatstrue below to double-space them.
@@ -111,7 +111,7 @@
   \ifjocdoublefloats\def\setspace@singlespace{1.655}\fi}
 %
 % ---- 4. page: A4, single column, 30 mm margins -------------------------
-\geometry{a4paper,left=30mm,right=30mm,top=30mm,bottom=30mm,
+\geometry{a4paper,left=25mm,right=25mm,top=25mm,bottom=25mm,
           bindingoffset=0mm,headheight=15pt,headsep=8mm,footskip=12mm,
           marginparwidth=15mm}
 \@twocolumnfalse

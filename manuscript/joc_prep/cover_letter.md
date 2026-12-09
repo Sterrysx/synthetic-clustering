@@ -5,11 +5,11 @@
      and must be completed by the corresponding author.
      PDF: python joc_prep/make_cover_letter.py (from manuscript/). -->
 
-[[Date]]
+9 December 2026
 
-To: [[Name of the Editor / Editor-in-Chief]], Editor, *Journal of Classification*
+To: Professor Paul D. McNicholas, Editor-in-Chief, *Journal of Classification*
 
-Dear [[Editor's name]],
+Dear Professor McNicholas,
 
 We submit our manuscript **"Cluster Analysis of CART-Synthesised Data: A Factorial Simulation of k-Means and Ward's Linkage"** for consideration as an article in the *Journal of Classification*.
 
@@ -26,17 +26,17 @@ We submit our manuscript **"Cluster Analysis of CART-Synthesised Data: A Factori
 
 **Fit with the journal.** The paper deals with the recovery and stability of cluster structure and the choice of the number of clusters, topics central to the *Journal of Classification*, and it builds on work published in it (e.g. Hubert and Arabie, 1985; Aschenbruck et al., 2023). It should interest statistical agencies and data holders who evaluate synthetic releases, and analysts who intend to cluster them.
 
-**Declarations.** The manuscript is original. It has not been published and is not under consideration elsewhere. All five authors have approved the submission. The study extends a bachelor's thesis by one of the authors (Universitat Politècnica de Catalunya, 2025), which is cited in the manuscript (in anonymised form in the version for review); the thesis is not a peer-reviewed publication. [[Confirm, and mention any preprint or conference presentation.]] Because the journal uses double-anonymous review, the manuscript and the supplementary material have been anonymised. Author details, funding, competing interests and author contributions are on the separate title page. During review the code is available through an anonymised repository link. The authors have no competing interests to declare. [[Optional: suggested or opposed reviewers, if the submission system asks for them.]]
+**Declarations.** The manuscript is original. It has not been published and is not under consideration elsewhere. All five authors have approved the submission. The study extends a bachelor's thesis by one of the authors (Universitat Politècnica de Catalunya, 2025), which is cited in the manuscript (in anonymised form in the version for review); the thesis is not a peer-reviewed publication. Because the journal uses double-anonymous review, the manuscript and the supplementary material have been anonymised. Author details, funding, competing interests and author contributions are on the separate title page. During review the code is available through an anonymised repository link. The authors have no competing interests to declare.
 
 Thank you for considering our manuscript.
 
 Yours sincerely,
 
-[[Corresponding author's name]], on behalf of all authors
-[[Affiliation, e-mail, postal address, telephone]]
+Oriol Farrés Vilar, on behalf of all authors
+AI Research Department, XC Gradient, Barcelona, Spain; oriol@xcgradient.com; +34 683 37 96 43; [[postal address]]
 
-Oriol Farrés Vilar (Department of Computer Science, Universitat Politècnica de Catalunya)
-Jordi Cortés (Department of Statistics and Operations Research, and Institute for Research and Innovation in Health (IRIS), Universitat Politècnica de Catalunya)
+Oriol Farrés Vilar (AI Research Department, XC Gradient, Barcelona, Spain)
+Jordi Cortés (Research Group in Biostatistics and Bioinformatics (GRBIO), Department of Statistics and Operations Research, and Institute for Research and Innovation in Health (IRIS), Universitat Politècnica de Catalunya)
 Xinnuo Chen (Department of Statistical Science, University College London)
 Victoria López (CUNEF Universidad, Madrid)
-Daniel Fernández (Institute for Research and Innovation in Health (IRIS), Universitat Politècnica de Catalunya)
+Daniel Fernández (Research Group in Biostatistics and Bioinformatics (GRBIO), Department of Statistics and Operations Research, and Institute for Research and Innovation in Health (IRIS), Universitat Politècnica de Catalunya)
