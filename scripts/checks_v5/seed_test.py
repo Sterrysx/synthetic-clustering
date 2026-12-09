@@ -3,7 +3,7 @@
 # for k-means on the synthetic data with independent seeds, and compare with the stored values.
 import os, sys, json
 for v in ("OMP_NUM_THREADS","OPENBLAS_NUM_THREADS","MKL_NUM_THREADS"): os.environ[v]="1"
-REPO="/home/sterry/Desktop/personal/academic/research/synthetic-clustering"
+REPO=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, REPO+"/src")
 import numpy as np, pandas as pd, multiprocessing as mp
 from sklearn.cluster import KMeans

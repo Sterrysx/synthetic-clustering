@@ -1,7 +1,7 @@
 # 18 concurrent worker processes, each running one model-selection scan (both algorithms),
 # with BLAS threads pinned to 1 vs left at the library default.
 import os, sys, subprocess, time, json
-REPO="/home/sterry/Desktop/personal/academic/research/synthetic-clustering"
+REPO=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 child = r'''
 import sys; sys.path.insert(0, "%s/src")
 import pandas as pd, numpy as np

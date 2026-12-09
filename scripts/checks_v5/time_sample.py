@@ -1,6 +1,6 @@
 import os, sys, glob, random, time, json
 for v in ("OMP_NUM_THREADS","OPENBLAS_NUM_THREADS","MKL_NUM_THREADS"): os.environ[v]="1"
-REPO="/home/sterry/Desktop/personal/academic/research/synthetic-clustering"
+REPO=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, REPO+"/src"); sys.path.insert(0, REPO+"/scripts")
 import multiprocessing as mp
 import time_clustering as tc

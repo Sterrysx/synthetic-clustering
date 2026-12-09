@@ -1,7 +1,7 @@
 """
 Purpose: Drive the 7-phase pipeline with per-phase progress + ETA, resumable at any point.
 Usage:   uv run python scripts/pipeline.py [--watch] [--from N]
-Author:  Oriol Farrés
+Author:  Anonymous (for review)
 Date:    2026-07-30
 
 Every phase reports both its progress and its doneness from disk alone, so the run
