@@ -383,9 +383,12 @@ def main():
     #   remaining[tag] : SD files still outstanding for that scenario
     #   pending[tag]   : rows accumulated so far, flushed when remaining hits 0
     #   err_tags       : SD basename -> tag, to attribute a failed task
+    #   failed         : scenarios with a failed task; never checkpointed, so a
+    #                    rerun retries them
     remaining = defaultdict(int)
     pending   = defaultdict(list)
     err_tags  = {}
+    failed    = set()
     flushed   = [0]
     for t in sd_tasks:
         tag = _tag_of(t)
@@ -433,11 +436,9 @@ def main():
                                            r0["sep"], r0["distribution"])
                         pending[tag].extend(msg["rows"])
                         remaining[tag] -= 1
-                        if remaining[tag] <= 0:
-                            rows_out = pending.pop(tag, [])
-                            if rows_out:          # never checkpoint an empty shard
-                                store.save(tag, rows_out)
-                                flushed[0] += 1
+                        if remaining[tag] <= 0 and tag not in failed:
+                            store.save(tag, pending.pop(tag))
+                            flushed[0] += 1
                     core_state[pid].update({
                         "status": "done",
                         "rep":    core_state[pid]["total_reps"],
@@ -446,18 +447,13 @@ def main():
                     errors.append(msg["msg"])
                     core_state[pid]["status"] = "done"
                     tasks_done[0] += 1
-                    # A failed task still counts toward its scenario. No rows
-                    # came back, so the tag is found from the filename.
-                    # Without this the scenario never reaches zero and is never
-                    # checkpointed.
+                    # A failed task makes its scenario incomplete. The tag is
+                    # found from the filename; the scenario gets no shard, so
+                    # a rerun processes it again.
                     tag = err_tags.get(msg["msg"].split(":")[0])
                     if tag is not None:
-                        remaining[tag] -= 1
-                        if remaining[tag] <= 0:
-                            rows_out = pending.pop(tag, [])
-                            if rows_out:      # never checkpoint an empty shard
-                                store.save(tag, rows_out)
-                                flushed[0] += 1
+                        failed.add(tag)
+                        pending.pop(tag, None)
 
             _render_dashboard(core_state, tasks_done[0], total_tasks,
                               total_evals[0], t_global)
@@ -472,7 +468,7 @@ def main():
         pool.map(_process_one_sd, pool_args)
 
     _done_event.set()
-    monitor_thread.join(timeout=3)
+    monitor_thread.join()          # returns once the queue is drained
     _render_dashboard(core_state, tasks_done[0], total_tasks, total_evals[0], t_global)
     print()
 
@@ -487,13 +483,11 @@ def main():
                 f"({total_evals[0] / max(elapsed, 1e-9):,.0f} evals/sec)")
 
     # ── Save ──────────────────────────────────────────────────────────────────
-    # Flush any scenario still pending. This happens when one of its tasks
-    # returned no rows, so its count never reached zero. Then merge every
-    # shard, including those written by earlier interrupted runs.
-    for tag, rows in list(pending.items()):
-        if rows:
-            store.save(tag, rows)
-            flushed[0] += 1
+    # A scenario still pending had a task that returned no rows. Its rows are
+    # incomplete, so it gets no shard and a rerun processes it again. Then
+    # merge every shard, including those written by earlier interrupted runs.
+    if pending or failed:
+        log_warn(f"{len(set(pending) | failed)} scenario(s) incomplete; not checkpointed")
     pending.clear()
 
     log_info(f"Checkpointed {flushed[0]} scenario(s) this run; "
