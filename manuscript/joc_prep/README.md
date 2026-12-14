@@ -69,5 +69,4 @@ reason.
 | `cover_letter.md`, `cover_letter.pdf` | cover letter with the v5 findings; administrative placeholders remain in `[[...]]` |
 | `CHECKLIST.md` | JoC requirements with source quotes and status against the v5 blind build |
 | `verify_numbers.py`, `VERIFICATION.md` | independent recomputation of every number in the abstract, Sections 3-5 and all tables from the stored parquet files, and its report |
-| `supplementary_header_blind.tex`, `make_test_copies.py`, `build_joc.sh`, `test/` | **superseded** v4-era test copies (generated from the v4 text); kept for reference only |
 | `joc_guidelines.txt` | plain-text extract of the JoC submission guidelines (fetched 2026-09-29) |
