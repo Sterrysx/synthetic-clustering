@@ -1,5 +1,14 @@
-# 18 concurrent worker processes, each running one model-selection scan (both algorithms),
-# with BLAS threads pinned to 1 vs left at the library default.
+"""Time 18 concurrent worker processes with BLAS threads pinned to 1 vs left at the
+library default.
+
+Each process loads replicate 1 of OD_N1000_p10_k4_rho0.4_sep6_normal.parquet and
+runs the silhouette scan of both algorithms (k-means and Ward). The times include
+interpreter start-up and data loading.
+
+Usage:  .venv/bin/python scripts/checks_v5/thread_bench.py
+Reads:  that one file in data/original/.
+Writes: results/logs/v5check_thread_bench.json (pinned_s, unpinned_s, ratio), also printed.
+"""
 import os, sys, subprocess, time, json
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))

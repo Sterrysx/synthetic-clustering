@@ -7,9 +7,19 @@ Same metrics as the simulation, computed with the simulation's own functions
   AG = P(k-hat_S = k-hat_R); MCD, MVD, dGini, RVD at k = 3 after Hungarian alignment;
   ARI at k = 3 between the original partition and the real points assigned to the
   nearest synthetic centroid (and the same against the clinical classes).
-Each is compared with a nonparametric bootstrap null (B draws of the original rows),
-as in the manuscript. Scaling: StandardScaler fitted on the original, applied to all.
-Usage: PYTHONPATH=src python scripts/case_study/diabetes_analysis.py [--B 1000] [--workers 20]
+Each is compared with a nonparametric bootstrap null (B resamples of the original rows,
+seed SEED), as in the manuscript. Scaling: StandardScaler fitted on the original,
+applied to all.
+
+Usage:
+    PYTHONPATH=src python scripts/case_study/diabetes_analysis.py [--B 1000] [--workers 20]
+    PYTHONPATH=src python scripts/case_study/diabetes_analysis.py --synth diabetes_synthetic_nonproper.csv --tag _nonproper
+
+Reads:  results/case_study/diabetes_original.csv and the --synth file there
+        (default diabetes_synthetic.csv), written by diabetes_synth.R or diabetes_orders.R.
+Writes: results/case_study/diabetes_draws<tag>.csv (one row per synthetic draw or
+        bootstrap resample, and algorithm)
+        and results/case_study/diabetes_summary<tag>.json (means, excesses, McNemar tests).
 """
 import os
 for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
@@ -105,7 +115,7 @@ def main():
     d["rr"] = (d.khat == K_CLIN).astype(int)
     d.to_csv(os.path.join(OUT, f"diabetes_draws{a.tag}.csv"), index=False)
 
-    # exact-match (privacy-free descriptive) and duplicate checks
+    # share of synthetic rows equal to some original row (descriptive only)
     orig_rows = set(map(tuple, od[FEATS].values))
     share_copied = float(np.mean([tuple(r) in orig_rows for r in sd[FEATS].values]))
 

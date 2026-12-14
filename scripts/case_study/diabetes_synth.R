@@ -1,11 +1,21 @@
-# Case study: CART synthesis of the Reaven & Miller (1979) diabetes data.
-# Uses rrcov::diabetes (the mclust copy has its columns shifted: its "glucose"
-# is fasting plasma glucose, "insulin" is the glucose area, "sspg" the insulin area).
-# Variables: glucose, insulin, sspg (the three used by Reaven & Miller), with the
-# clinical class appended last in the synthesis sequence, as in the simulation.
-# Output: results/case_study/diabetes_original.csv, diabetes_synthetic.csv (m draws, long).
-# With SYNTHCLUST_ARM=nonproper (R/arm.R): proper = FALSE, its own seeds, and the
-# files diabetes_synthetic_nonproper.csv and diabetes_synth_info_nonproper.json.
+# Case study: M CART synthetic draws of the Reaven & Miller (1979) diabetes data.
+#
+# Usage:   Rscript scripts/case_study/diabetes_synth.R [M]       (default M = 1000)
+#          SYNTHCLUST_ARM=nonproper Rscript scripts/case_study/diabetes_synth.R
+#          Run from the repository root: all paths are relative to it.
+# Reads:   rrcov::diabetes. The non-proper arm also reads the stored
+#          results/case_study/diabetes_original.csv and checks it, never rewrites it.
+# Writes:  results/case_study/diabetes_original.csv (proper arm only),
+#          diabetes_synthetic.csv (M draws, long format, column `syn` = draw) and
+#          diabetes_synth_info.json (seeds, timing, software versions).
+#          With SYNTHCLUST_ARM=nonproper (R/arm.R): proper = FALSE, and the files
+#          diabetes_synthetic_nonproper.csv and diabetes_synth_info_nonproper.json.
+#
+# Data: rrcov::diabetes. The mclust copy has its columns shifted: its "glucose"
+# is fasting plasma glucose, "insulin" is the glucose area, "sspg" the insulin area.
+# Variables: glucose, insulin, sspg (the three used by Reaven & Miller). The
+# clinical class comes last in the synthesis sequence, as in the simulation.
+# Seeds: draw m uses seed 20260930 + m (proper) or 20360930 + m (non-proper).
 suppressPackageStartupMessages({library(rrcov); library(synthpop)})
 args <- commandArgs(trailingOnly = TRUE)
 M    <- if (length(args)) as.integer(args[1]) else 1000L

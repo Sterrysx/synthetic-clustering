@@ -1,8 +1,13 @@
 """Supplementary table: replication with n = 50 original datasets and m = 100 draws.
 
-Reads results/bootstrap_summary.json (n = 5, m = 1000; the main article) and
-results/n50_m100/bootstrap_summary.json (copied from the separate n = 50 working copy,
-docs/RERUN_n50_m100.md). Writes manuscript/tables/tabS_n50.tex.
+Puts the headline AG, MCD, MVD, dG and RVD results of the main run and of the
+n = 50 run side by side, each with its Wilcoxon p-value (k-means vs Ward).
+
+Usage:  python scripts/checks_v5/n50_table.py
+Reads:  results/bootstrap_summary.json (n = 5, m = 1000; the main article) and
+        results/n50_m100/bootstrap_summary.json (copied from the separate n = 50
+        working copy; see docs/RERUN_n50_m100.md).
+Writes: manuscript/tables/tabS_n50.tex, and prints the table.
 """
 import json, os
 from pathlib import Path

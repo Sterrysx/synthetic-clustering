@@ -1,9 +1,12 @@
-"""Table 5 (case study): every number of the diabetes comparison, from diabetes_summary.json.
+"""Case-study table (tab:case in the main text): every number of the diabetes comparison.
 
+Usage:
     python scripts/case_study/diabetes_table.py              -> tab_case.tex (main text)
     python scripts/case_study/diabetes_table.py _nonproper   -> tab_case_nonproper.tex
 
 The argument is the --tag given to diabetes_analysis.py.
+Reads:  results/case_study/diabetes_summary<tag>.json.
+Writes: manuscript/tables/tab_case<tag>.tex, and prints the table.
 """
 import json, os, sys
 TAG = sys.argv[1] if len(sys.argv) > 1 else ""

@@ -1,9 +1,18 @@
 # ==============================================================================
-# SCRIPT: 01_generate_original_data.R
-# PURPOSE: Generate Original Data (OD) for a clustering simulation using
-#          parameters from config.json.
-#          ** FULL DYNAMIC QUEUE (WORK STEALING) APPLIED **
-#          Outputs zstd-compressed Parquet files, one per scenario.
+# Generate the original data (OD) of the simulation: one parquet file per
+# scenario of the design grid in config.json, holding all n replicates
+# (column `rep`). Background worker processes take scenarios from a shared queue.
+#
+# Usage:   Rscript R/generate_original.R          (or `make original`)
+#          SYNTHCLUST_WORKERS=12 Rscript R/generate_original.R
+# Reads:   config.json (N, n, random_seed_base and the parameter grid).
+# Writes:  data/original/OD_N<N>_p<p>_k<k>_rho<rho>_sep<sep>_<dist>.parquet.
+#          SYNTHCLUST_DATA sets where data/ is. SYNTHCLUST_PARQUET_CODEC sets the
+#          codec (default uncompressed). Files that already exist are kept.
+#
+# Seeds: set.seed(random_seed_base) shuffles the grid. set.seed(random_seed_base)
+# again then draws one seed per scenario, and the worker calls set.seed() with it
+# before making that scenario's replicates.
 # ==============================================================================
 
 # 1. Setup & Imports
@@ -96,7 +105,7 @@ centroid.generation <- function(k, p, separation) {
   centroids
 }
 
-# 4. Build scenario grid (No iteration explosion — reps are inside the worker)
+# 4. Build the scenario grid (one task per scenario; the worker makes its replicates)
 # ------------------------------------------------------------------------------
 param_grid <- expand.grid(
   p        = p_vals,
@@ -107,7 +116,7 @@ param_grid <- expand.grid(
   stringsAsFactors = FALSE
 )
 
-# SHUFFLE so heavy combos (large p, large k) are spread evenly across cores
+# Shuffle, so the slow scenarios (large p, large k) spread evenly across workers
 set.seed(base_seed)
 param_grid <- param_grid[sample(nrow(param_grid)), ]
 rownames(param_grid) <- NULL
@@ -127,7 +136,7 @@ dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 .w <- Sys.getenv("SYNTHCLUST_WORKERS")
 NUM_CORES <- if (nzchar(.w)) max(1L, as.integer(.w)) else max(1L, detectCores() - 6L)
 
-# 6. Build Atomic Task Queue
+# 6. Build the task queue: one .rds file per scenario in todo_dir
 # ------------------------------------------------------------------------------
 todo_dir  <- file.path(tempdir(), "od_clust_tasks_todo")
 doing_dir <- file.path(tempdir(), "od_clust_tasks_doing")
@@ -164,7 +173,7 @@ for (i in seq_len(n_scenarios)) {
 cat(sprintf("[INFO] Dynamic Queue built. %d scenario tasks ready for %d cores.\n\n",
             n_scenarios, NUM_CORES))
 
-# 7. Generate Independent Worker Script
+# 7. Write the worker script
 # ------------------------------------------------------------------------------
 worker_script <- file.path(tempdir(), "od_clust_worker.R")
 worker_code <- c(
@@ -235,7 +244,8 @@ worker_code <- c(
   "  df",
   "}",
   "",
-  "# WORK STEALING LOOP",
+  "# Work-stealing loop: claim a task by moving its file from todo_dir to",
+  "# doing_dir. file.rename() succeeds for only one worker.",
   "repeat {",
   "  available_tasks <- list.files(todo_dir, full.names = TRUE)",
   "  if (length(available_tasks) == 0L) break",
@@ -304,7 +314,7 @@ for (i in seq_len(NUM_CORES)) {
                                todo_dir, doing_dir), wait = FALSE)
 }
 
-# 9. Live Unified Progress Display
+# 9. Show live progress until every worker has written its result file
 # ------------------------------------------------------------------------------
 BAR_WIDTH <- 40L
 

@@ -1,3 +1,14 @@
+"""Estimate the wall time of the clustering stage from a random sample of its inputs.
+
+Times the clustering work (scripts/time_clustering.py, time_one) on 3000 synthetic
+files drawn at random (seed 20260929) with 18 worker processes, then scales the
+time to all files.
+
+Usage:  .venv/bin/python scripts/checks_v5/time_sample.py
+Reads:  data/synthetic/*.parquet.
+Writes: results/logs/v5check_clustering_timing_sample.json (wall_s, extrapolated_h
+        and counts), also printed.
+"""
 import os, sys, glob, random, time, json
 for v in ("OMP_NUM_THREADS","OPENBLAS_NUM_THREADS","MKL_NUM_THREADS"): os.environ[v]="1"
 from pathlib import Path

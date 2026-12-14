@@ -1,4 +1,11 @@
-"""Supplementary table: case study under the six synthesis orders (from diabetes_summary*.json)."""
+"""Supplementary table: the case study under the six synthesis orders of the three variables.
+
+Usage:  python scripts/case_study/diabetes_orders_table.py
+Reads:  results/case_study/diabetes_summary.json (main order glucose-insulin-sspg)
+        and diabetes_summary_<order>.json for the other five orders (written by
+        diabetes_analysis.py with --tag _<order>).
+Writes: manuscript/tables/tabS_orders.tex, and prints the table.
+"""
 import json, os
 ORD = ["glucose-insulin-sspg", "glucose-sspg-insulin", "insulin-glucose-sspg",
        "insulin-sspg-glucose", "sspg-glucose-insulin", "sspg-insulin-glucose"]

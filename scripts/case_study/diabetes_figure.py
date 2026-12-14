@@ -1,9 +1,17 @@
-"""Fig. 7 (case study): original vs one CART synthetic draw, and distribution of k-hat.
+"""Case-study figure (fig:diabetes in the main text): original data vs one CART
+synthetic draw, and the distribution of k-hat.
 
 (a) original diabetes data, glucose area vs SSPG, by clinical class;
-(b) synthetic draw 1 (single colour: its class column is a CART prediction, as in Figs 1-2);
+(b) synthetic draw 1 (single colour: its class column is a CART prediction, as in
+    the simulation scatter plots fig_normal and fig_gamma);
 (c) silhouette-selected k-hat over the m = 1000 synthetic draws (filled) and the
     B = 1000 bootstrap resamples (open).
+
+Usage:  PYTHONPATH=src python scripts/case_study/diabetes_figure.py
+Reads:  results/case_study/diabetes_original.csv, diabetes_synthetic.csv and
+        diabetes_draws.csv (from diabetes_synth.R and diabetes_analysis.py).
+Writes: manuscript/figures/fig_diabetes.pdf and fig_diabetes.png. Prints any
+        overlapping text labels.
 """
 import os
 import numpy as np, pandas as pd, matplotlib

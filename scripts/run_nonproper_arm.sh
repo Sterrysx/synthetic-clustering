@@ -7,7 +7,7 @@
 #          WORKERS=12 REFERENCE=... bash scripts/run_nonproper_arm.sh      (default 18)
 #          PYTHON=<interpreter> overrides .venv/bin/python.
 #          After a kill, start it again: every step resumes, or is skipped when done.
-# Author:  draft by reviewer r2-A for the authors
+# Author:  the authors
 # Date:    2026-12-10
 #
 # Writes:  data/synthetic_nonproper/          144 x m parquet files
@@ -41,8 +41,8 @@ run() {                            # run <log name> <command...>: output goes to
   echo "                     $(tail -n 1 "$log" | cut -c1-110)   [$((SECONDS - t)) s]"
 }
 
-# The paper states the software of each arm. This also stops the run now, not after
-# a night, when rrcov (case study) or statsmodels (summarize) is not installed.
+# The paper states the software of each arm. This step also stops the run at the
+# start, not hours later, when rrcov (case study) or statsmodels (summarize) is missing.
 versions() {
   Rscript -e 'cat(R.version.string, "\n")
               for (p in c("synthpop", "rpart", "arrow", "rrcov")) cat(p, as.character(packageVersion(p)), "\n")'
@@ -52,7 +52,7 @@ for m in (sklearn, numpy, scipy, pandas, pyarrow, statsmodels): print(m.__name__
 }
 
 # 1. The software and the seed order are those of the main study: draw 1 of the
-#    proper arm, made again now, equals the stored files. Draw 1 of the new arm
+#    proper arm, made again now, equals the stored files. Draw 1 of the non-proper arm
 #    equals the pilot's. The generator takes m from config.json, so it runs from a
 #    copy of R/ with m = 1 and writes to a temporary folder.
 preflight() {

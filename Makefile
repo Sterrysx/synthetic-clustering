@@ -1,22 +1,25 @@
-# Pipeline for the synthetic-data clustering study.
+# Pipeline for the synthetic-data clustering study: per-stage targets, from
+# the R data generators to the manuscript PDFs.
 #
-#   make all        run everything that is not already done
+#   make all        run every phase that is not done yet (scripts/pipeline.py)
 #   make help       list targets
+#   make status     show which datasets and results exist now
+#
+# Reads config.json (m). Writes data/ (under SYNTHCLUST_DATA, default the repo),
+# results/ and manuscript/.
 #
 # Stages are guarded by their outputs, so `make all` after an interrupted run
-# continues rather than restarting. Every stage now resumes mid-stage: synthesis
-# skips SD files that already exist, clustering checkpoints each of the 144 design
-# scenarios, and metrics checkpoints each of the 720 (scenario, replicate) units --
-# so a kill costs ~9 min of work there rather than the ~43 a whole scenario takes.
+# continues rather than restarting. Every stage also resumes mid-stage:
+# synthesis skips SD files that already exist, clustering checkpoints each of
+# the 144 design scenarios, and metrics checkpoints each of the 720 (scenario,
+# replicate) units. So a kill costs ~9 min of metrics work, not the ~43 min a
+# whole scenario takes.
 #
-# ESTIMATED wall times at m = 1000, 18 workers, on a 24-core workstation.
-# None of these has been validated by a completed m = 1000 run; each is a
-# per-unit cost measured on this machine, multiplied out:
-#   synthesis   ~1.1 h   from 37.7 files/s observed live during the m=1000 run
+# ESTIMATED wall times at m = 1000, 18 workers, on a 24-core workstation. Each
+# is a per-unit cost measured on that machine, multiplied out:
+#   synthesis   ~1.1 h   from 37.7 files/s measured during an m = 1000 synthesis
 #   clustering  ~1.4 h   from 0.65 s/SD file, timed over p=2/5/10 on m=100 data
-#   recompute   ~5.2 h   from 26.1 ms/pair, from the completed m=100 run (1880s)
-# The earlier ~3.2 h clustering figure came from March file mtimes, which
-# include idle time between stages; the per-file timing supersedes it.
+#   recompute   ~5.2 h   from 26.1 ms/pair, from a complete m = 100 run (1880 s)
 
 SHELL      := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
@@ -29,8 +32,8 @@ export SYNTHCLUST_DATA := $(DATA_ROOT)
 UV         ?= uv
 RSCRIPT    ?= Rscript
 
-# Uncompressed by default: ZSTD costs ~2-4% disk here and a minimal `arrow`
-# build cannot read it. Override with `make all SYNTHCLUST_PARQUET_CODEC=zstd`.
+# Uncompressed by default: ZSTD saves only ~2-4% disk here, and a minimal
+# `arrow` build cannot read it. Override with `make all SYNTHCLUST_PARQUET_CODEC=zstd`.
 SYNTHCLUST_PARQUET_CODEC ?= uncompressed
 export SYNTHCLUST_PARQUET_CODEC
 
@@ -57,10 +60,9 @@ N_SD_NOW = $(call count,$(SD_DIR),SD_*.parquet)
 .PHONY: all help watch setup original synthetic cluster metrics figures manuscript \
         verify test check-same status clean-results clean-data distclean
 
-# scripts/pipeline.py owns the run: it declares "phase i/N", polls each stage's
-# progress off disk to show an ETA, logs stage output under results/logs/, and
-# resumes wherever a kill left off. The per-stage targets below still work on their
-# own for running one stage by hand.
+# scripts/pipeline.py runs every phase. It prints "phase i/N", reads each stage's
+# progress from disk to show an ETA, logs stage output under results/logs/, and
+# resumes where a kill left off. The per-stage targets below run one stage by hand.
 all:
 	$(UV) run python $(REPO)/scripts/pipeline.py
 	@$(MAKE) --no-print-directory status
@@ -90,8 +92,8 @@ help:
 	@echo "Codec:   $(SYNTHCLUST_PARQUET_CODEC)"
 
 # ---- environment ------------------------------------------------------------
-# Re-run every time: it is idempotent (installs only what is missing) and it is
-# the step that catches an `arrow` without the codec the datasets need.
+# Runs every time. It is safe to repeat (it installs only what is missing), and
+# it is the step that catches an `arrow` without the codec the datasets need.
 setup:
 	@echo "==> R packages and arrow codec support"
 	$(RSCRIPT) $(REPO)/R/setup.R
@@ -120,10 +122,10 @@ synthetic: original
 	fi
 
 # ---- analysis ---------------------------------------------------------------
-# A stamp recording which m the datasets were built for. Without it, results
-# from a previous m satisfy make's file guards and the analysis is silently
-# skipped -- leaving a manuscript whose numbers come from the old design.
-# Changing m in config.json invalidates the stamp and forces both stages to rerun.
+# A stamp file records which m the datasets were built for. Without it, results
+# from another m would satisfy make's file guards, the analysis would be skipped,
+# and the manuscript would show numbers from the other design. Changing m in
+# config.json changes the stamp name and forces both stages to rerun.
 STAMP := $(RESULTS)/.design-m$(M)
 
 $(STAMP): | synthetic
@@ -182,14 +184,14 @@ status:
 	done
 
 # ---- cleaning ---------------------------------------------------------------
-# Deliberately never deletes data/ or results/ as part of `all`; regenerating
-# is hours of compute. Each clean target names exactly what it removes.
+# `all` never deletes data/ or results/: regenerating them takes hours of
+# compute. Each clean target names exactly what it removes.
 clean-results:
 	rm -f $(CLUSTER_OUT) $(FIDELITY_OUT)
 	rm -f $(MANUSCRIPT)/figures/*.pdf $(MANUSCRIPT)/figures/*.png $(SUPP_TABLE)
 	@echo "Derived results removed. Datasets kept. *_m100.* backups kept."
 
-# The original data is kept: it takes seconds to make, but on another LAPACK
+# The original data is kept. It takes seconds to make, but on another LAPACK
 # build 24 files differ in the last digit, and the synthesis starts from them.
 clean-data:
 	@echo "This deletes $(N_SD) synthetic files (hours to regenerate)."

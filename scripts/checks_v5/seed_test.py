@@ -1,6 +1,18 @@
-# MI5: does the shared KMeans random_state=42 (same seed on original and synthetic fits) matter?
-# For every scenario, replicate 1, synthetic draws 1..20: recompute k-hat (full range) and MCD/MVD/dG
-# for k-means on the synthetic data with independent seeds, and compare with the stored values.
+"""Check that the shared k-means seed does not drive the results.
+
+Every k-means fit in the study uses random_state=42, on original and synthetic
+data alike. This script refits k-means on the synthetic data with independent
+seeds (one per scenario and draw, from a CRC32 hash) and compares with the
+stored values. Scope: every scenario, replicate 1, synthetic draws 1..20. It
+recomputes k-hat (silhouette over k = 2..8) and MCD, MVD and dG at the true k.
+The original-data fit keeps random_state=42.
+
+Usage:  .venv/bin/python scripts/checks_v5/seed_test.py      (18 processes)
+Reads:  data/original/OD_*.parquet, data/synthetic/SD_cart_*_syn1..20.parquet,
+        results/khat_fidelity_full.parquet (the stored values).
+Writes: results/logs/v5check_seed_test.json (summary, also printed) and
+        results/logs/v5check_seed_test_rows.parquet (one row per scenario and draw).
+"""
 import os, sys, json
 for v in ("OMP_NUM_THREADS","OPENBLAS_NUM_THREADS","MKL_NUM_THREADS"): os.environ[v]="1"
 from pathlib import Path

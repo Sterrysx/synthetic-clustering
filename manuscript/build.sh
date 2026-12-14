@@ -1,12 +1,19 @@
 #!/bin/bash
-# Compile the manuscript:  ./build.sh [main|supplementary]
+# Compile one manuscript document with pdflatex and bibtex.
 #
-# On a normal TeX Live install you do not need this script -- `latexmk -pdf
-# main.tex` is enough. It exists because the machine this was written on has a
-# broken TeX Live: the ls-R index is masked so kpathsea resolves nothing via the
-# default paths, and no pdflatex.fmt ships with the Debian package. The explicit
-# TEX* exports below work around that, and texfmt/ holds a locally built format
-# plus a font map assembled from the installed amsfonts maps (see README).
+# Usage:   manuscript/build.sh [main|supplementary]     (default main; runs from any directory)
+#          Also run by `make manuscript`.
+# Reads:   manuscript/<doc>.tex, refs.bib, figures/, tables/, and texfmt/ (a local
+#          pdflatex format and font map).
+# Writes:  manuscript/<doc>.pdf, <doc>.build.log and the usual LaTeX auxiliary files.
+#          Prints OK with the PDF size, the warning count and the first errors.
+#
+# On a normal TeX Live install you do not need this script: `latexmk -pdf
+# main.tex` is enough. The script is for a TeX Live install where the ls-R index
+# is masked, so kpathsea finds nothing through the default paths, and where the
+# Debian package ships no pdflatex.fmt. The explicit TEX* exports below work
+# around that. texfmt/ holds a locally built format and a font map assembled
+# from the installed amsfonts maps.
 set -e
 M="$(cd "$(dirname "$0")" && pwd)"   # this directory (manuscript/)
 W="$M"                                # texfmt/ lives alongside
@@ -15,7 +22,7 @@ export TEXFONTS=".:/usr/share/texlive/texmf-dist/fonts//:"
 export TEXFORMATS=".:$W/texfmt:"
 export BSTINPUTS=".:$M//:/usr/share/texlive/texmf-dist/bibtex/bst//:"
 export BIBINPUTS=".:$M//:"
-# The sandbox has no updmap-generated pdftex.map; point pdftex at a map
+# That install has no updmap-generated pdftex.map. Point pdftex at a map
 # assembled from the installed amsfonts/tex-gyre maps instead.
 export TEXFONTMAPS=".:$W/texfmt/map//:/usr/share/texlive/texmf-dist/fonts/map//:"
 export TEXPSHEADERS=".:/usr/share/texlive/texmf-dist/fonts/type1//:/usr/share/texlive/texmf-dist/dvips//:"
