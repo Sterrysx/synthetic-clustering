@@ -2,7 +2,8 @@
 #
 # Usage:   source(file.path(REPO, "R", "common.R"))
 # Reads:   SYNTHCLUST_PARQUET_CODEC (environment).
-# Defines: parquet_codec(), lock_collation().
+#          results/scenario_index.csv (check_order).
+# Defines: parquet_codec(), lock_collation(), check_order().
 
 # Parquet codec for the outputs. The default is uncompressed. On this data ZSTD
 # saves only ~2.4% (random float64 values hardly compress). An `arrow` built
@@ -26,13 +27,30 @@ parquet_codec <- function() {
 }
 
 # The synthetic seed uses each OD file's position in sort(list.files(...)).
-# R's sort() follows the locale's collation, and the stored data were made
-# under en_US.UTF-8. Fix that collation, so every machine gets the same order
-# and the same seeds. results/scenario_index.csv lists the resulting order.
+# R sorts strings with ICU, except in the C locale, where it compares bytes and
+# gets another order. The stored data use the ICU en_US order. Fix it here, so
+# every machine gets the same order and the same seeds.
+# results/scenario_index.csv lists that order (column g); check_order() checks it.
 lock_collation <- function() {
-  if (identical(Sys.setlocale("LC_COLLATE", "en_US.UTF-8"), "")) {
-    stop("locale en_US.UTF-8 is not installed; the synthetic seeds depend on",
-         " its sort order. Install it (e.g. locale-gen en_US.UTF-8).", call. = FALSE)
+  if (!capabilities("ICU")) stop("this R build has no ICU; the synthetic seeds",
+                                 " depend on ICU sort order.", call. = FALSE)
+  ok <- FALSE
+  for (loc in c("en_US.UTF-8", "C.UTF-8", "en_US.utf8")) {
+    if (!identical(Sys.setlocale("LC_COLLATE", loc), "")) { ok <- TRUE; break }
+  }
+  if (!ok) stop("no UTF-8 locale available (tried en_US.UTF-8, C.UTF-8).", call. = FALSE)
+  icuSetCollate(locale = "en_US")
+  invisible(TRUE)
+}
+
+# Stop unless the sorted OD files are in the order of results/scenario_index.csv.
+check_order <- function(od_files, index_csv) {
+  idx <- utils::read.csv(index_csv, stringsAsFactors = FALSE)
+  want <- paste0("OD_", idx$scenario[order(idx$g)], ".parquet")
+  if (!identical(basename(od_files), want)) {
+    stop("OD file order differs from ", index_csv, " (the 144 published",
+         " scenarios); the synthetic seeds would not match the stored data.",
+         call. = FALSE)
   }
   invisible(TRUE)
 }

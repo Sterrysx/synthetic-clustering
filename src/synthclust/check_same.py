@@ -205,10 +205,12 @@ def check_outputs(workers: int) -> list[str]:
 # 3. original and synthesis: the R generators
 # ----------------------------------------------------------------------------
 def run_generator(t: Path, script: str, workers: int) -> str | None:
-    """Run R/<script> from a copy of R/ with m = 1, writing below t/root/data.
+    """Run R/<script> from a copy of R/ (and the seed table) with m = 1, writing below t/root/data.
     POST: None, or the error text when R exits with a failure."""
     (t / "root" / "data").mkdir(parents=True, exist_ok=True)
     shutil.copytree(REPO / "R", t / "repo" / "R", dirs_exist_ok=True)
+    (t / "repo" / "results").mkdir(exist_ok=True)
+    shutil.copy(REPO / "results" / "scenario_index.csv", t / "repo" / "results")
     cfg = json.loads(CONFIG.read_text())
     cfg["simulation"]["m"] = 1
     (t / "repo" / "config.json").write_text(json.dumps(cfg))

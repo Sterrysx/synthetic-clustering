@@ -107,10 +107,12 @@ digit, because their eigen decomposition depends on the LAPACK build.
 
 with g the scenario's position in R's sorted file list, r the replicate and d
 the draw. The offset is 0 for the main arm and 50,000 for the non-proper arm,
-so the two arms never share a seed while m ≤ 50,000. R's `sort()` follows the
-locale, so run the R scripts under `LC_ALL=en_US.UTF-8`; other locales can give
-other values of g. `results/scenario_index.csv` lists g, the Python index s
-used by the bootstrap seeds, and the seed of each scenario.
+so the two arms never share a seed while m ≤ 50,000. R's `sort()` depends on
+the locale, so `R/common.R` fixes the sort order (ICU, en_US) in the generator
+and its workers. `results/scenario_index.csv` lists g, the Python index s used
+by the bootstrap seeds, and the seed of each scenario; `generate_synthetic.R`
+stops if its file order differs from that table. Checked: the synthesis gives
+the same files under the C, C.UTF-8 and en_US.UTF-8 locales.
 
 ## Workers and memory
 

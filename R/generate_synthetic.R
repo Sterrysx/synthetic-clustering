@@ -87,6 +87,7 @@ if (length(od_files) == 0) {
   stop("[ERROR] No OD parquet files found in: ", input_dir,
        "\n        Run R/generate_original.R first.")
 }
+check_order(od_files, file.path(REPO, "results", "scenario_index.csv"))   # R/common.R
 
 # Each OD file generates m_syn SD files
 total_tasks <- length(od_files) * m_syn

@@ -16,9 +16,10 @@ every stage, so a run in the main checkout would overwrite the m = 1000 results
 the article is built on. Use a separate copy:
 
 ```bash
-# 1. a separate working copy, without data or results
+# 1. a separate working copy, without data or results (but with the seed table)
 rsync -a --exclude data --exclude results --exclude .venv ./ ../synthclust-n50/
-cd ../synthclust-n50 && mkdir -p results
+mkdir -p ../synthclust-n50/results && cp results/scenario_index.csv ../synthclust-n50/results/
+cd ../synthclust-n50
 # 2. design: n = 50 replicates, m = 100 draws, everything else unchanged
 python - <<'EOF'
 import json; c = json.load(open("config.json"))
@@ -29,7 +30,7 @@ EOF
 export SYNTHCLUST_DATA=/path/to/n50-data
 mkdir -p "$SYNTHCLUST_DATA"
 # 4. every stage
-LC_ALL=en_US.UTF-8 make all
+make all
 # 5. copy the two summaries back
 cp results/bootstrap_summary.json results/fullrange_summary.json <main checkout>/results/n50_m100/
 ```
@@ -37,7 +38,7 @@ cp results/bootstrap_summary.json results/fullrange_summary.json <main checkout>
 Notes
 
 * Synthetic seeds are `16 + g·10^7 + r·10^5 + d`; with r ≤ 50 and d ≤ 100 no two
-  draws share a seed. Run the R stages under `LC_ALL=en_US.UTF-8`, because the
-  scenario index g follows R's locale-dependent sort (see the Methods).
+  draws share a seed. The scenario index g follows R's sort order, which
+  `R/common.R` fixes for every locale.
 * Some labels in the output of `bootstrap_null summarize` and `tables` say
   "720" datasets or n = 5. They do not change any number.
