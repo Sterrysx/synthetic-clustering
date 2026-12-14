@@ -16,8 +16,9 @@ import json
 import itertools
 import numpy as np
 import pandas as pd
-from synthclust.paths import RESULTS_DIR, REPO
+from synthclust.paths import RESULTS_DIR, REPO, main_arm_only
 
+main_arm_only("v5_tables")
 TAB = REPO / "manuscript" / "tables"
 TAB.mkdir(parents=True, exist_ok=True)
 FR = json.load(open(RESULTS_DIR / "fullrange_summary.json"))

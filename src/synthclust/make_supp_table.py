@@ -11,7 +11,7 @@ the main-text recovery rates use). See REVISION_NOTES.md section 5.6.
 """
 import pandas as pd
 
-from synthclust.paths import FIDELITY_RESULTS, REPO, require
+from synthclust.paths import FIDELITY_RESULTS, REPO, main_arm_only, require
 
 CONV = "full"
 SEPS = [0.1, 2, 6, 10]
@@ -47,6 +47,7 @@ def build(conv: str = CONV) -> str:
 
 
 def main():
+    main_arm_only("make_supp_table")
     dest = REPO / "manuscript" / "supp_table.tex"
     dest.write_text(build())
     print(f"wrote {dest}")

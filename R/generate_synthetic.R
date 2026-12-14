@@ -42,6 +42,18 @@ config     <- fromJSON(config_path)
 m_syn      <- config$simulation$m             # number of synthetic reps per OD rep
 base_seed  <- config$simulation$random_seed_base
 
+# Synthesis arm (R/arm.R). The non-proper arm is written to its own folder. Its
+# seeds start 50000 places into each replicate's block of 100000 seeds (see
+# syn_seed in the worker), so the two arms never share a seed while m <= 50000.
+source(file.path(REPO, "R", "arm.R"))
+arm_dir         <- if (ARM_PROPER) "synthetic" else "synthetic_nonproper"
+arm_seed_offset <- if (ARM_PROPER) 0L else 50000L
+if (m_syn > 50000L) {
+  stop("m = ", m_syn, " exceeds 50000: the two arms would share seeds", call. = FALSE)
+}
+cat(sprintf("[INFO] arm:       %s (proper = %s, seed offset %d)\n",
+            ARM, ARM_PROPER, arm_seed_offset))
+
 # Parquet codec for the outputs. Default is uncompressed: on this data ZSTD
 # saves only ~2.4% (float64 noise is close to incompressible), and an `arrow`
 # built without ZSTD support -- the common outcome when it falls back to a
@@ -73,7 +85,7 @@ cat(sprintf("[INFO] Synthetic reps per OD rep: %d (method = cart)\n", m_syn))
 # 3. Discover OD files
 # ------------------------------------------------------------------------------
 input_dir  <- file.path(DATA_ROOT, "data", "original")
-output_dir <- file.path(DATA_ROOT, "data", "synthetic")
+output_dir <- file.path(DATA_ROOT, "data", arm_dir)
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
 od_files <- sort(list.files(input_dir, pattern = "^OD_.*\\.parquet$", full.names = TRUE))
@@ -139,6 +151,8 @@ worker_code <- c(
   sprintf("config <- fromJSON('%s')", config_path),
   "base_seed <- config$simulation$random_seed_base",
   sprintf("output_dir <- '%s'", output_dir),
+  sprintf("arm_proper <- %s", ARM_PROPER),
+  sprintf("arm_seed_offset <- %dL", arm_seed_offset),
   "",
   sprintf("full_od_files <- sort(list.files('%s',", input_dir),
   "                                  pattern = '^OD_.*[.]parquet$', full.names = TRUE))",
@@ -201,13 +215,15 @@ worker_code <- c(
   "        # Stride must exceed the largest intended m. At the original",
   "        # 10000/100 stride, m > 100 made syn_idx overrun into the next",
   "        # replicate's range: rep 1 draw 200 and rep 2 draw 100 collided.",
-  "        # 100000 slots per replicate, 10^7 per scenario, supports m <= 99999.",
-  "        syn_seed <- base_seed + (global_idx * 10000000L) + (r * 100000L) + syn_idx",
+  "        # 100000 slots per replicate, 10^7 per scenario. The proper arm uses",
+  "        # slots 1..m, the non-proper arm 50001..50000+m, so m <= 50000.",
+  "        syn_seed <- base_seed + (global_idx * 10000000L) + (r * 100000L) +",
+  "          arm_seed_offset + syn_idx",
   "",
   "        invisible(capture.output({",
   "          syn_obj <- suppressMessages(suppressWarnings(",
   "            syn(od_rep, method = 'cart', m = 1, seed = syn_seed,",
-  "                print.flag = FALSE, proper = TRUE, cart.minbucket = 10)",
+  "                print.flag = FALSE, proper = arm_proper, cart.minbucket = 10)",
   "          ))",
   "        }))",
   "        sd <- syn_obj$syn",

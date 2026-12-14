@@ -7,20 +7,49 @@ outside the repo, so override it:
     export SYNTHCLUST_DATA=/path/to/clustering
 
 RESULTS_DIR and FIGURES_DIR are inside the repo and are created on demand.
+
+SYNTHCLUST_ARM selects the synthesis arm. "proper" (the default) is the main
+study: syn(..., proper = TRUE). "nonproper" is the same call with proper = FALSE;
+R/generate_synthetic.R reads the same variable. Each arm has its own synthetic
+folder and its own results folder, so a stage can never resume from, merge or
+overwrite the files of the other arm.
 """
 import os
 from pathlib import Path
 
+ARMS = ("proper", "nonproper")
+ARM = os.environ.get("SYNTHCLUST_ARM", "proper")
+if ARM not in ARMS:
+    raise SystemExit(f"SYNTHCLUST_ARM={ARM!r} is not one of {ARMS}")
+
 REPO = Path(__file__).resolve().parents[2]
 DATA_ROOT = Path(os.environ.get("SYNTHCLUST_DATA", REPO))
 ORIGINAL_DIR = DATA_ROOT / "data" / "original"
-SYNTHETIC_DIR = DATA_ROOT / "data" / "synthetic"
-RESULTS_DIR = REPO / "results"
 FIGURES_DIR = REPO / "manuscript" / "figures"
 CONFIG = REPO / "config.json"
 
+
+def synthetic_dir(arm: str) -> Path:
+    return DATA_ROOT / "data" / ("synthetic" if arm == "proper" else f"synthetic_{arm}")
+
+
+def results_dir(arm: str) -> Path:
+    base = REPO / "results"
+    return base if arm == "proper" else base / arm
+
+
+SYNTHETIC_DIR = synthetic_dir(ARM)
+RESULTS_DIR = results_dir(ARM)
+
 CLUSTERING_RESULTS = RESULTS_DIR / "clustering_results.parquet"
 FIDELITY_RESULTS = RESULTS_DIR / "khat_fidelity_full.parquet"
+
+
+def main_arm_only(stage: str) -> None:
+    """Every stage that writes manuscript tables, figures or text calls this."""
+    if ARM != "proper":
+        raise SystemExit(f"{stage} writes manuscript files from the proper arm; "
+                         f"unset SYNTHCLUST_ARM (it is {ARM!r})")
 
 
 def require(path: Path, hint: str = "") -> Path:

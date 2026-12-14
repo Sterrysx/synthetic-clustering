@@ -30,7 +30,7 @@ from sklearn.metrics import adjusted_rand_score
 from synthclust import recompute_metrics as rm
 from synthclust import bootstrap_null as bn
 from synthclust.checkpoint import ScenarioStore
-from synthclust.paths import RESULTS_DIR
+from synthclust.paths import RESULTS_DIR, main_arm_only
 
 PAIRS_OUT = RESULTS_DIR / "ari_pairs.parquet"
 BOOT_OUT = RESULTS_DIR / "ari_boot.parquet"
@@ -130,6 +130,7 @@ def summarize(args):
 
 def table(args):
     """Supplementary table from ari_summary.json -> manuscript/tables/tabS_ari.tex."""
+    main_arm_only("ari_null table")
     A = json.load(open(SUMM_OUT))
     W = A["wilcoxon_144_scenario_means"]
     f3 = lambda x: (f"{x:.3f}" if round(x, 3) != 0 else "0.000").replace("-", "$-$")

@@ -42,7 +42,7 @@ from rich.text import Text
 
 from synthclust.paths import (CLUSTERING_RESULTS, CONFIG, FIDELITY_RESULTS,
                               FIGURES_DIR, ORIGINAL_DIR, REPO, RESULTS_DIR,
-                              SYNTHETIC_DIR)
+                              SYNTHETIC_DIR, main_arm_only)
 
 _CONSOLE = Console(highlight=False)
 _RULE    = "#004D98"
@@ -366,6 +366,7 @@ def watch() -> None:
 # ── Main ─────────────────────────────────────────────────────────────────────
 
 def main():
+    main_arm_only("pipeline")     # the other arm has its own driver: scripts/run_nonproper_arm.sh
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--watch", action="store_true",
                     help="read-only: render phase state from disk, then exit")

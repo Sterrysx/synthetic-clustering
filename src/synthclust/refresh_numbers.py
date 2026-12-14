@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from synthclust.paths import CONFIG, FIDELITY_RESULTS, REPO
+from synthclust.paths import CONFIG, FIDELITY_RESULTS, REPO, main_arm_only
 
 MAIN = REPO / "manuscript" / "main.tex"
 
@@ -61,6 +61,7 @@ def measure():
 
 
 def main():
+    main_arm_only("refresh_numbers")
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--write", action="store_true", help="apply the edits")
     args = ap.parse_args()

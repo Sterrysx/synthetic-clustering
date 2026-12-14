@@ -32,7 +32,7 @@ from sklearn.preprocessing import StandardScaler
 from scipy.optimize import linear_sum_assignment
 
 from synthclust.paths import (ORIGINAL_DIR, SYNTHETIC_DIR, FIDELITY_RESULTS,
-                              RESULTS_DIR, FIGURES_DIR, require)
+                              RESULTS_DIR, FIGURES_DIR, main_arm_only, require)
 OUT = str(FIGURES_DIR)
 os.makedirs(OUT, exist_ok=True)
 
@@ -385,6 +385,7 @@ def fig_scaling_supp():
 
 
 def main():
+    main_arm_only("make_figures")
     style()
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     d = pd.read_parquet(str(require(FIDELITY_RESULTS)))
