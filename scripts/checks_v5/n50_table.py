@@ -5,8 +5,10 @@ results/n50_m100/bootstrap_summary.json (copied from the separate n = 50 working
 docs/RERUN_n50_m100.md). Writes manuscript/tables/tabS_n50.tex.
 """
 import json, os
-B = {5: json.load(open("results/bootstrap_summary.json")),
-     50: json.load(open("results/n50_m100/bootstrap_summary.json"))}
+from pathlib import Path
+REPO = Path(__file__).resolve().parents[2]
+B = {5: json.load(open(REPO / "results/bootstrap_summary.json")),
+     50: json.load(open(REPO / "results/n50_m100/bootstrap_summary.json"))}
 f3 = lambda x: f"{x:.3f}".replace("-", "$-$")
 def pv(p):
     if p >= 0.001:
@@ -44,5 +46,5 @@ for i, (lab, fn) in enumerate(rows):
     if i in (5,):
         L.append(r"\addlinespace")
 L += [r"\bottomrule", r"\end{tabular}"]
-open("manuscript/tables/tabS_n50.tex", "w").write("\n".join(L) + "\n")
+open(REPO / "manuscript/tables/tabS_n50.tex", "w").write("\n".join(L) + "\n")
 print("\n".join(L))
