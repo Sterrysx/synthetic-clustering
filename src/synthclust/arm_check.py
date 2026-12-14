@@ -1,19 +1,22 @@
 """Checks for a run of a synthesis arm (used by scripts/run_nonproper_arm.sh).
 
+Usage:
     PYTHONPATH=src python -m synthclust.arm_check same-files A B
     SYNTHCLUST_ARM=nonproper PYTHONPATH=src python -m synthclust.arm_check fingerprint
     PYTHONPATH=src python -m synthclust.arm_check floor bootstrap_null
 
 same-files   Every parquet file of folder A has a twin of the same name in folder B
-             with the same columns, rows and values. Used for the proper arm's
-             draw 1, regenerated, against data/synthetic (the software and the seed
-             order are those of the main study), and for the reference draws of
-             the new arm.
+             with the same columns, rows and values. The run script uses it to
+             show that files made again equal the stored ones: draw 1 of the
+             proper arm against data/synthetic (so the software and the seed order
+             are those of the main study), and the reference draws of the
+             non-proper arm against draws made again and against the full run.
 fingerprint  The synthetic folder of the arm in SYNTHCLUST_ARM holds 144 x m files
              and they were made with that arm's setting. X1 has no predictor, so
-             syn() draws it by resampling the N original values: once when
-             proper = FALSE, from a resample of a resample when proper = TRUE. The
-             expected number of distinct X1 values in a replicate is
+             syn() draws it by resampling the N original values: directly when
+             proper = FALSE, and from a bootstrap sample of them when
+             proper = TRUE. The expected number of distinct X1 values in a
+             replicate is (first line proper = FALSE, second line proper = TRUE)
                  N (1 - (1 - 1/N)^N)                                 632.3 at N = 1000
                  N (1 - sum_c Binomial(c; N, 1/N) (1 - c/N)^N)       468.8 at N = 1000
              Reads about 3000 files, evenly spread over the sorted file list.
@@ -22,6 +25,7 @@ floor        The bootstrap floor does not depend on the arm: the named table
              in results/.
 
 Each check prints one line and stops with an error when it fails.
+Reads parquet files only; writes nothing.
 """
 import argparse
 import json
@@ -32,7 +36,7 @@ import pandas as pd
 from synthclust.paths import ARM, CONFIG, SYNTHETIC_DIR, results_dir
 
 DISTINCT_X1 = {"nonproper": 632.3, "proper": 468.8}    # expected mean per replicate, N = 1000
-TOLERANCE = 3.0          # on the mean; a replicate has SD 10-12, so 720 replicates give SE 0.45
+TOLERANCE = 3.0          # on the mean; a replicate has SD 10-12 and about 3000 x 5 are read, so SE ~0.1
 BETWEEN_ARMS = 550       # no replicate of either arm comes near it (ranges 597-672, 430-510)
 N_FILES_READ = 3000
 

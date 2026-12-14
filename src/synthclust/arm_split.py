@@ -1,9 +1,10 @@
 """Three-way split of the distortion: bootstrap floor, non-proper CART, proper CART.
 
-    PYTHONPATH=src python -m synthclust.arm_split
+Says how much of the excess over the bootstrap floor comes from the tree step
+and how much from the extra resampling of proper synthesis.
 
-Purpose: say how much of the excess over the bootstrap floor comes from the tree
-step and how much from the extra resampling of proper synthesis.
+Usage (with SYNTHCLUST_ARM unset; it reads both arms):
+    PYTHONPATH=src python -m synthclust.arm_split
 
 For each metric and clustering method it reports the mean over the 720 dataset
 means of three levels

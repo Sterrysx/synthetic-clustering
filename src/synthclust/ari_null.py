@@ -1,23 +1,30 @@
 """
-Purpose: Partition-level agreement (ARI) between original and synthetic data without
-         record matching, for every original dataset of the simulation, with its
-         bootstrap null. Supplementary analysis requested by the co-authors (Oct 2026).
-Usage:   PYTHONPATH=src python -m synthclust.ari_null run --workers 20
+Purpose: Partition agreement (ARI) between original and synthetic data, for every
+         original dataset of the simulation, with its bootstrap null. No matching of
+         original and synthetic records is needed.
+Usage:   PYTHONPATH=src python -m synthclust.ari_null run [--workers N] [--limit N]
          PYTHONPATH=src python -m synthclust.ari_null summarize
          PYTHONPATH=src python -m synthclust.ari_null table
 
-Definition (Dudoit & Fridlyand 2002; Tibshirani & Walther 2005 use the same transfer):
+Definition (the transfer step of Dudoit & Fridlyand 2002 and Tibshirani & Walther 2005):
   L_R  = partition of the original dataset X_R by algorithm a at the planted k
   L_S  = each point of X_R assigned to the nearest cluster mean of the partition of
          the synthetic dataset X_S by a at the same k
-  ARI  = adjusted Rand index between L_R and L_S, on the same N original points.
-No correspondence between original and synthetic records is needed, and ARI is
-invariant to how the clusters are labelled. ARI0 is the same quantity with X_S
-replaced by a bootstrap resample of X_R, using the resamples of bootstrap_null.py
-(seed [20260929, s, r, b]). "ceiling" is ARI between L_R and the assignment of X_R to
-its own cluster means: 1 for k-means, below 1 for Ward.
+  ARI  = adjusted Rand index between L_R and L_S, on the same N original points
+         (agreement of two partitions, corrected for chance; 1 = the same partition).
+ARI does not depend on how the clusters are labelled. ARI0 is the same quantity
+with X_S replaced by a bootstrap resample of X_R. It uses the same resamples as
+bootstrap_null.py (seed [20260929, s, r, b], b = 0..B-1). "ceiling" is the ARI
+between L_R and the assignment of X_R to its own cluster means. It is 1 for
+k-means; for Ward it can be below 1, because a Ward cluster need not hold exactly
+the points nearest to its mean.
 Outputs: results/ari_pairs.parquet (one row per original-synthetic pair),
-         results/ari_boot.parquet, results/ari_summary.json
+         results/ari_boot.parquet (one row per original dataset and resample),
+         results/ari_summary.json (summarize), manuscript/tables/tabS_ari.tex (table).
+Reads:   data/original/OD_*.parquet and data/synthetic/SD_cart_*.parquet (run);
+         the two parquet tables above (summarize); ari_summary.json (table).
+Shards:  run keeps one shard per (scenario, replicate) unit, so a killed run resumes.
+summarize copies the Purpose, Usage and Definition text into ari_summary.json.
 """
 import os
 for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
@@ -39,6 +46,7 @@ B = 30
 
 
 def nearest(Xr, X, lab, k):
+    """Index of the nearest cluster mean of partition `lab` of X, for each row of Xr."""
     cen = np.array([X[lab == j].mean(axis=0) for j in range(k) if np.any(lab == j)])
     return ((Xr[:, None, :] - cen[None, :, :]) ** 2).sum(axis=2).argmin(axis=1)
 
@@ -165,8 +173,9 @@ def table(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("stage", choices=["run", "summarize", "table"])
-    ap.add_argument("--workers", type=int, default=WORKERS)
-    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--workers", type=int, default=WORKERS, help="worker processes (run stage)")
+    ap.add_argument("--limit", type=int, default=0,
+                    help="first N units only, for testing; the merged tables are not written")
     a = ap.parse_args()
     {"run": run, "summarize": summarize, "table": table}[a.stage](a)
 

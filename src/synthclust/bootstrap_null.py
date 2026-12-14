@@ -1,53 +1,71 @@
-"""Bootstrap null for count agreement, bootstrap floor for geometric fidelity,
-scale-free dispersion metrics, collapse cells and fixed-range main numbers.
+"""Bootstrap null and floor: what resampling the original data alone does.
 
-Stages (run from the repository root; PYTHONPATH=src or an installed package):
+Gives the bootstrap null for k-hat agreement, the bootstrap floor for geometric
+fidelity, the scale-free metrics, the collapse cells and the count numbers of
+the manuscript.
 
-    python -m synthclust.bootstrap_null boot     --B 30 --workers 16
-    python -m synthclust.bootstrap_null relative --draws 1000 --workers 16
-    python -m synthclust.bootstrap_null summarize
-    python -m synthclust.bootstrap_null tables
+Usage (from the repository root):
+
+    PYTHONPATH=src python -m synthclust.bootstrap_null boot     --B 30 [--workers N]
+    PYTHONPATH=src python -m synthclust.bootstrap_null relative --draws 1000 [--workers N]
+    PYTHONPATH=src python -m synthclust.bootstrap_null selftest
+    PYTHONPATH=src python -m synthclust.bootstrap_null summarize
+    PYTHONPATH=src python -m synthclust.bootstrap_null tables
+
+Reads data/original/OD_*.parquet, data/synthetic/SD_cart_*.parquet and
+results/khat_fidelity_full.parquet. Each stage below names what it writes.
 
 boot      For each of the 720 original datasets (144 scenarios x 5 replicates)
           draw B nonparametric bootstrap resamples (N rows with replacement).
           Resample b of unit (scenario index s, replicate r) uses
               numpy.random.default_rng([BASE_SEED, s, r, b]).integers(0, N, N)
           with BASE_SEED = 20260929 and s the position of the scenario in the
-          canonical grid order p x k x rho x sep x distribution (the same order
-          as recompute_metrics.main). The SAME resample is used for both
-          algorithms. The StandardScaler is fitted on the ORIGINAL replicate and
-          applied unchanged; because the transform is row-wise this equals
-          resampling the rows of the scaled original. For every resample and
-          algorithm: the silhouette scan of recompute_metrics.sil_scan (k-hat
-          under the full 2..8 and capped 2..min(k+3,8) ranges) and the fixed-k
+          grid order p x k x rho x sep x distribution (the same order as
+          recompute_metrics.main). Both algorithms use the SAME resample. The
+          StandardScaler is fitted on the ORIGINAL replicate and applied
+          unchanged; the transform acts row by row, so this equals resampling
+          the rows of the scaled original. For every resample and algorithm:
+          the silhouette scan of recompute_metrics.sil_scan (k-hat under the
+          full range 2..8 and the capped range 2..min(k+3,8)) and the fixed-k
           fidelity metrics of recompute_metrics.compare (MCD, MVD, dG), plus
           RVD, MVD/p and MCD in within-component SD units.
           Output: results/bootstrap_null.parquet, one row per
           dataset x resample x algorithm (720 x B x 2 rows).
 
 relative  Recompute the fixed-k partitions for the synthetic draws (all m draws
-          by default) to obtain RVD = mean_j |v_S/v_R - 1| (needs v_R and v_S
-          separately, which the stored table does not carry), MVD/p and MCD in
-          SD units. MCD, MVD and dG are recomputed on the same code path and
-          checked against the stored khat_fidelity_full.parquet.
+          by default) to obtain RVD = mean_j |v_S/v_R - 1|, MVD/p and MCD in SD
+          units. RVD needs v_R and v_S separately, and the stored table does not
+          hold them. MCD, MVD and dG come from the same code path; summarize
+          reports their largest difference from khat_fidelity_full.parquet.
           Output: results/relative_metrics.parquet, one row per pair.
 
-summarize Items 1-5 of the analysis. Writes results/fullrange_summary.json
-          (item 5, all count numbers of the manuscript under the full range, and
-          the capped range for cross-checking), results/bootstrap_summary.json
-          (items 1-4).
+selftest  For three units and synthetic draw 1: compare_ext gives the same MCD,
+          MVD, dG and silhouette as recompute_metrics.compare, and its MCD, MVD
+          and dG match the stored khat_fidelity_full.parquet. Writes nothing.
+
+summarize Five groups of results:
+            item 1  bootstrap null for k-hat agreement (AG0, RR0) and the excess
+                    AG - AG0, with Wilcoxon tests on the 144 scenario means
+            item 2  geometric floor: MCD, MVD, dG observed, floor and excess
+            item 3  scale-free metrics: RVD, MVD/p, MCD_sd observed, floor and excess
+            item 4  collapse cells (scenarios where at least 90% of the original
+                    datasets give k-hat_R = 2)
+            item 5  every count number of the manuscript (RR, AG) under the full
+                    range, and under the capped range as a cross-check
+          Writes results/fullrange_summary.json (item 5) and
+          results/bootstrap_summary.json (items 1-4).
 tables    Renders both JSON files as markdown tables
           (results/bootstrap_results_tables.md).
 
-Checkpointing: one shard per (scenario, replicate) unit under
-results/.partial_bootstrap_null/ and results/.partial_relative_metrics/
+Checkpointing: boot and relative keep one shard per (scenario, replicate) unit
+under results/.partial_bootstrap_null/ and results/.partial_relative_metrics/
 (written atomically by checkpoint.ScenarioStore; git-ignored). A killed run
 resumes; --restart discards the shards of that stage only. The shards are
 removed once the merged table is written, so a later run computes again.
 
 Definitions
-  within-component SD s_w: pooled within-PLANTED-group SD per coordinate in the
-      scaled space of the original replicate,
+  within-component SD s_w: pooled SD within the PLANTED groups, per coordinate,
+      in the scaled space of the original replicate,
       s_w = sqrt( sum_i ||x_i - mu_{g(i)}||^2 / (N p) ).
   MCD_sd = MCD / s_w;  MVD_pc = MVD / p;
   RVD = mean over aligned clusters of |v_S / v_R - 1|  (v = mean squared
@@ -89,6 +107,7 @@ REL_OUT = RESULTS_DIR / "relative_metrics.parquet"
 # shared helpers
 # ----------------------------------------------------------------------------
 def load_original(p, k, rho, sep, dist, rep):
+    """Scaled original replicate. POST: (tag, feature names, fitted scaler, X_R, s_w)."""
     tag = rm.scenario_tag(p, k, rho, sep, dist)
     od = pd.read_parquet(os.path.join(rm.OD, f"OD_{tag}.parquet"))
     feats = [c for c in od.columns if c.startswith("X")]
@@ -114,8 +133,8 @@ def reference(Xr, k, a):
 def compare_ext(ref, Xs, k, algo, with_sil=True):
     """recompute_metrics.compare, extended with RVD.
 
-    The MCD / MVD / dG / silhouette lines are identical to rm.compare (checked
-    by --selftest); RVD is added from the same aligned v_R, v_S.
+    The MCD / MVD / dG / silhouette lines are identical to rm.compare (the
+    selftest stage checks this); RVD is added from the same aligned v_R, v_S.
     """
     cr, vr, sr, silr = ref
     ls = rm.fit(Xs, k, algo)
@@ -151,7 +170,7 @@ def run_pool(fn, todo, workers, label):
 
 
 # ----------------------------------------------------------------------------
-# stage 1/2: bootstrap resamples
+# stage boot: bootstrap resamples
 # ----------------------------------------------------------------------------
 def boot_unit(u, B, bs=None):
     """Rows of one unit for resamples bs (default 0..B-1)."""
@@ -222,7 +241,7 @@ def stage_boot(args):
 
 
 # ----------------------------------------------------------------------------
-# stage 3: relative metrics on synthetic draws
+# stage relative: relative metrics on synthetic draws
 # ----------------------------------------------------------------------------
 def rel_unit(u, draws):
     """Rows of one unit for the synthetic draws in `draws` (an iterable of indices)."""
@@ -278,7 +297,7 @@ def stage_relative(args):
 
 
 # ----------------------------------------------------------------------------
-# self-test: extended compare == reference compare; k-hat_R == stored table
+# stage selftest: extended compare == reference compare == stored table
 # ----------------------------------------------------------------------------
 def selftest(args):
     d = pd.read_parquet(FIDELITY_RESULTS)
@@ -300,7 +319,7 @@ def selftest(args):
 
 
 # ----------------------------------------------------------------------------
-# summaries (items 1-5)
+# stage summarize (items 1-5)
 # ----------------------------------------------------------------------------
 RANGES = ("full", "capped")
 FACTOR_ORDER = ["sep", "k", "p", "rho", "distribution"]
@@ -398,7 +417,8 @@ def count_block(d, r):
     out["eta2_main_plus_2way"] = {c: _eta2(ds, c, True) for c in cols}
     out["by_rho_and_p_at_sep6"] = {f: _by(ds[ds.sep == 6], cols, f) for f in ("rho", "p")}
     out["by_rho_and_p_at_sep_le2"] = {f: _by(ds[ds.sep <= 2], cols, f) for f in ("rho", "p")}
-    # S4 reference: pairs of independent original datasets of a scenario with equal k-hat_R
+    # Baseline of Supplementary Section S4: share of pairs of independent original
+    # datasets of one scenario with equal k-hat_R
     first = d.groupby(KEYS).first().reset_index()
     pr = []
     for key, g in first.groupby(SCEN):
@@ -593,7 +613,7 @@ def summarize(args):
 
 
 # ----------------------------------------------------------------------------
-# markdown tables (numbers copied from the two JSON files, never typed)
+# stage tables: markdown (numbers copied from the two JSON files, never typed)
 # ----------------------------------------------------------------------------
 def _f(x, nd=3):
     if x is None:
@@ -787,9 +807,10 @@ def main():
     ap.add_argument("--B", type=int, default=30, help="bootstrap resamples per dataset")
     ap.add_argument("--draws", type=int, default=rm.N_SYN,
                     help="synthetic draws per original dataset for RVD (relative stage)")
-    ap.add_argument("--workers", type=int, default=WORKERS)
+    ap.add_argument("--workers", type=int, default=WORKERS, help="worker processes")
     ap.add_argument("--limit", type=int, default=0, help="first N units only (testing)")
-    ap.add_argument("--restart", action="store_true")
+    ap.add_argument("--restart", action="store_true",
+                    help="discard the shards of this stage and start again")
     args = ap.parse_args()
     if args.stage == "boot":
         stage_boot(args)
