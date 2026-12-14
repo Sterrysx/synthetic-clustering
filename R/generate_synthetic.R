@@ -67,27 +67,9 @@ if (m_syn > 50000L) {
 cat(sprintf("[INFO] arm:       %s (proper = %s, seed offset %d)\n",
             ARM, ARM_PROPER, arm_seed_offset))
 
-# Parquet codec for the outputs. The default is uncompressed. On this data ZSTD
-# saves only ~2.4% (random float64 values hardly compress). An `arrow` built
-# without ZSTD support, which is common when it builds from source, cannot read
-# or write ZSTD files at all. The 2.4% is not worth that dependency. Override with:
-#   export SYNTHCLUST_PARQUET_CODEC=zstd
-PARQUET_CODEC <- Sys.getenv("SYNTHCLUST_PARQUET_CODEC", unset = "uncompressed")
-local({
-  # Fail now, not 10,000 files into the run. R arrow calls "no compression"
-  # "uncompressed" and pyarrow calls it "none"; accept either.
-  valid <- c("uncompressed", "none", "snappy", "gzip", "zstd", "lz4", "brotli")
-  if (!(PARQUET_CODEC %in% valid)) {
-    stop("SYNTHCLUST_PARQUET_CODEC='", PARQUET_CODEC, "' is not recognised.\n",
-         "  valid: ", paste(valid, collapse = ", "), call. = FALSE)
-  }
-  if (PARQUET_CODEC == "zstd" && !isTRUE(arrow::arrow_info()$capabilities[["zstd"]])) {
-    stop("codec 'zstd' requested but this arrow build lacks ZSTD support.\n",
-         "  run  Rscript R/setup.R  for the fix, or use the default",
-         " (uncompressed).", call. = FALSE)
-  }
-})
-if (PARQUET_CODEC == "none") PARQUET_CODEC <- "uncompressed"   # R arrow's spelling
+source(file.path(REPO, "R", "common.R"))
+PARQUET_CODEC <- parquet_codec()               # R/common.R
+lock_collation()                               # the seeds depend on sort order
 cat(sprintf("[INFO] parquet codec: %s\n", PARQUET_CODEC))
 
 cat(sprintf("[INFO] repo:      %s\n", REPO))
@@ -103,7 +85,7 @@ dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 od_files <- sort(list.files(input_dir, pattern = "^OD_.*\\.parquet$", full.names = TRUE))
 if (length(od_files) == 0) {
   stop("[ERROR] No OD parquet files found in: ", input_dir,
-       "\n        Run 01_generate_original_data.R first.")
+       "\n        Run R/generate_original.R first.")
 }
 
 # Each OD file generates m_syn SD files
@@ -166,6 +148,8 @@ worker_code <- c(
   sprintf("arm_proper <- %s", ARM_PROPER),
   sprintf("arm_seed_offset <- %dL", arm_seed_offset),
   "",
+  sprintf("source('%s')", file.path(REPO, "R", "common.R")),
+  "lock_collation()",
   sprintf("full_od_files <- sort(list.files('%s',", input_dir),
   "                                  pattern = '^OD_.*[.]parquet$', full.names = TRUE))",
   "",

@@ -52,9 +52,9 @@ if (!file.exists(config_path)) stop("config.json not found at: ", config_path)
 cat(sprintf("[INFO] repo:      %s\n", REPO))
 cat(sprintf("[INFO] data root: %s\n", DATA_ROOT))
 
-# Parquet codec -- see the note in generate_synthetic.R. Default uncompressed so
-# a minimal `arrow` build (no ZSTD) can read the output.
-PARQUET_CODEC <- Sys.getenv("SYNTHCLUST_PARQUET_CODEC", unset = "uncompressed")
+source(file.path(REPO, "R", "common.R"))
+PARQUET_CODEC <- parquet_codec()               # R/common.R
+cat(sprintf("[INFO] parquet codec: %s\n", PARQUET_CODEC))
 
 config <- fromJSON(config_path)
 

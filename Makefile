@@ -18,7 +18,7 @@
 # ESTIMATED wall times at m = 1000, 18 workers, on a 24-core workstation. Each
 # is a per-unit cost measured on that machine, multiplied out:
 #   synthesis   ~1.1 h   from 37.7 files/s measured during an m = 1000 synthesis
-#   clustering  ~1.4 h   from 0.65 s/SD file, timed over p=2/5/10 on m=100 data
+#   clustering  ~3.6-4.8 h  from 18-24 ms/pair on a sample (Table S9)
 #   recompute   ~5.2 h   from 26.1 ms/pair, from a complete m = 100 run (1880 s)
 
 SHELL      := /bin/bash
@@ -143,7 +143,7 @@ $(CLUSTER_OUT): $(STAMP)
 cluster: $(CLUSTER_OUT)
 
 $(FIDELITY_OUT): $(CLUSTER_OUT)
-	@echo "==> recomputing fidelity metrics (checkpoints each scenario)"
+	@echo "==> recomputing fidelity metrics (checkpoints each scenario-replicate unit)"
 	$(UV) run recompute-metrics
 
 metrics: $(FIDELITY_OUT)
@@ -189,7 +189,7 @@ status:
 clean-results:
 	rm -f $(CLUSTER_OUT) $(FIDELITY_OUT)
 	rm -f $(MANUSCRIPT)/figures/*.pdf $(MANUSCRIPT)/figures/*.png $(SUPP_TABLE)
-	@echo "Derived results removed. Datasets kept. *_m100.* backups kept."
+	@echo "Derived results removed. Datasets kept."
 
 # The original data is kept. It takes seconds to make, but on another LAPACK
 # build 24 files differ in the last digit, and the synthesis starts from them.
