@@ -44,7 +44,7 @@ if (file.access(lib, 2) != 0) {
 
 cat("installing into:", lib, "\n\n")
 
-needed <- c("jsonlite", "mvtnorm", "arrow", "synthpop")
+needed <- c("jsonlite", "mvtnorm", "arrow", "synthpop", "rrcov")   # rrcov: case study
 missing <- needed[!(needed %in% rownames(installed.packages()))]
 
 if (!length(missing)) {
