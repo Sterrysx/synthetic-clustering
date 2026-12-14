@@ -48,3 +48,4 @@ manuscript/main_diff_v4_v5.tex
 manuscript/*.bibtex.log
 manuscript/*.latexdiff.log
 manuscript/pdflatex.fmt
+!results/khat_fidelity_full_m100.parquet
