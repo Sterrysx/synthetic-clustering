@@ -7,7 +7,7 @@ unpooled values.
 
 CONV selects the k_max convention: "full" (fixed 2..8, symmetric for both data
 sources -- what the table uses) or "capped" (min(k+3, 8), the per-scenario rule
-the main-text recovery rates use). See REVISION_NOTES.md section 5.6.
+the main-text recovery rates use).
 """
 import pandas as pd
 

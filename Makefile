@@ -178,7 +178,7 @@ status:
 # Deliberately never deletes data/ or results/ as part of `all`; regenerating
 # is hours of compute. Each clean target names exactly what it removes.
 clean-results:
-	rm -f $(CLUSTER_OUT) $(FIDELITY_OUT) $(RESULTS)/khat_agreement.csv
+	rm -f $(CLUSTER_OUT) $(FIDELITY_OUT)
 	rm -f $(MANUSCRIPT)/figures/*.pdf $(MANUSCRIPT)/figures/*.png $(SUPP_TABLE)
 	@echo "Derived results removed. Datasets kept. *_m100.* backups kept."
 

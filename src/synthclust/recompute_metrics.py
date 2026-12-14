@@ -24,9 +24,9 @@ starting over.
 
 Scaling convention: the StandardScaler is fit on the original data and applied
 unchanged to the synthetic data, so MCD and MVD are expressed in a single
-coordinate system (REVISION_NOTES.md section 3.2). This is load-bearing: the
-alternative conventions, and why omitting standardisation makes MVD appear to
-rise with separation, are set out in section 3.3.
+coordinate system. This is load-bearing: without standardisation MVD tracks
+absolute cluster spread, which grows with the separation parameter by
+construction, so it appears to rise with separation.
 
 Note that the ORIGINAL pipeline scales each dataset independently
 (clustering_utils.py calls StandardScaler().fit_transform on every array), so

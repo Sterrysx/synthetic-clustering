@@ -223,9 +223,7 @@ results/
   clustering_results.parquet   720,000 x 23  recovery results
   khat_fidelity_full.parquet   720,000 x 25  fidelity metrics, both k_max rules
 docs/
-  REVISION_NOTES.md            every flaw found in the first draft and its fix
-  RESPONSE_TO_COMMENTS.md      comment-by-comment reply to the reviewers
-  CODE_STRUCTURE.md            what changed from the original pipeline and why
+  RERUN_n50_m100.md            how the N = 50, m = 100 rerun was made
   refs_shortlist.md            22 screened reference candidates
   verify_notebook_metric.py    forensic: reproduces the superseded metric
 ```
@@ -287,9 +285,8 @@ flight.
 `run_clustering.py` (unchanged from the original study) produces the recovery
 rates. `recompute_metrics.py` produces the geometric-fidelity metrics, which the
 original pipeline never saved. The two use different `k_max` conventions and
-different standardisation; both are documented in
-`docs/REVISION_NOTES.md` sections 3.2 and 5.6, and `recompute_metrics.py`'s
-docstring states its own convention. Read that before comparing numbers across
+different standardisation; `recompute_metrics.py`'s docstring states its
+convention. Read that before comparing numbers across
 the two files.
 
 **`sn-jnl.cls` came from a third-party mirror.** Springer's own download page was
