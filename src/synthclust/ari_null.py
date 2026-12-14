@@ -43,7 +43,8 @@ def nearest(Xr, X, lab, k):
     return ((Xr[:, None, :] - cen[None, :, :]) ** 2).sum(axis=2).argmin(axis=1)
 
 
-def unit(u):
+def unit(u, draws=None, bs=None):
+    """Pairs and bootstrap rows of one unit; defaults: all m draws, resamples 0..B-1."""
     s, p, k, rho, sep, dist, rep = u
     tag, feats, sc, Xr, _ = bn.load_original(p, k, rho, sep, dist, rep)
     base = dict(p=p, k=k, rho=rho, sep=sep, distribution=dist, rep=rep)
@@ -52,7 +53,7 @@ def unit(u):
         ref[a] = rm.fit(Xr, k, a)
         ceil[a] = adjusted_rand_score(ref[a], nearest(Xr, Xr, ref[a], k))
     pairs = []
-    for m in range(1, rm.N_SYN + 1):
+    for m in (range(1, rm.N_SYN + 1) if draws is None else draws):
         Sr = pd.read_parquet(os.path.join(rm.SD, f"SD_cart_{tag}_syn{m}.parquet"),
                              columns=feats + ["rep"])
         Xs = sc.transform(Sr.loc[Sr["rep"] == rep, feats].values)
@@ -62,7 +63,7 @@ def unit(u):
         pairs.append(rec)
     boot = []
     N = Xr.shape[0]
-    for b in range(B):
+    for b in (range(B) if bs is None else bs):
         idx = np.random.default_rng([bn.BASE_SEED, s, rep, b]).integers(0, N, N)
         Xb = Xr[idx]
         rec = dict(base, b=b)

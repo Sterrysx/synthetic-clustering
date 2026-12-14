@@ -152,7 +152,8 @@ def run_pool(fn, todo, workers, label):
 # ----------------------------------------------------------------------------
 # stage 1/2: bootstrap resamples
 # ----------------------------------------------------------------------------
-def boot_unit(u, B):
+def boot_unit(u, B, bs=None):
+    """Rows of one unit for resamples bs (default 0..B-1)."""
     s, p, k, rho, sep, dist, rep = u
     tag, feats, sc, Xr, s_w = load_original(p, k, rho, sep, dist, rep)
     N = Xr.shape[0]
@@ -163,7 +164,7 @@ def boot_unit(u, B):
         kr[a] = (rm.argmax_upto(scan, rm.KMAX), rm.argmax_upto(scan, cap))
         refs[a] = reference(Xr, k, a)
     rows = []
-    for b in range(B):
+    for b in (range(B) if bs is None else bs):
         rng = np.random.default_rng([BASE_SEED, s, rep, b])
         idx = rng.integers(0, N, N)
         Xb = Xr[idx]
@@ -222,11 +223,12 @@ def stage_boot(args):
 # stage 3: relative metrics on synthetic draws
 # ----------------------------------------------------------------------------
 def rel_unit(u, draws):
+    """Rows of one unit for the synthetic draws in `draws` (an iterable of indices)."""
     s, p, k, rho, sep, dist, rep = u
     tag, feats, sc, Xr, s_w = load_original(p, k, rho, sep, dist, rep)
     refs = {a: reference(Xr, k, a) for a in ALGOS}
     rows = []
-    for m in range(1, draws + 1):
+    for m in draws:
         sp = os.path.join(rm.SD, f"SD_cart_{tag}_syn{m}.parquet")
         Sr = pd.read_parquet(sp, columns=feats + ["rep"])
         Sr = Sr[Sr["rep"] == rep]
@@ -246,7 +248,7 @@ class _RelJob:
 
     def __call__(self, u):
         store = ScenarioStore(RESULTS_DIR, "relative_metrics")
-        store.save(utag(u), rel_unit(u, self.draws))
+        store.save(utag(u), rel_unit(u, range(1, self.draws + 1)))
         return utag(u)
 
 

@@ -142,7 +142,8 @@ def unit_tag(p, k, rho, sep, dist, rep) -> str:
     return f"{scenario_tag(p, k, rho, sep, dist)}_rep{rep}"
 
 
-def run_unit(args):
+def run_unit(args, draws=None):
+    """Rows of one (scenario, replicate) unit; draws defaults to all m draws."""
     p, k, rho, sep, dist, rep = args
     tag = scenario_tag(p, k, rho, sep, dist)
     od_path = os.path.join(OD, f"OD_{tag}.parquet")
@@ -172,7 +173,7 @@ def run_unit(args):
         base[f"khat_real_{a}_capped"] = argmax_upto(r_scan[a], cap)
 
     rows = []
-    for m in range(1, N_SYN + 1):
+    for m in (range(1, N_SYN + 1) if draws is None else draws):
         sp = os.path.join(SD, f"SD_cart_{tag}_syn{m}.parquet")
         if not os.path.exists(sp):
             continue
