@@ -86,7 +86,8 @@ preflight_case() {                 # preflight_case <folder with a copy of R/>
 #    stored table, value for value. It is also the floor that bootstrap_null
 #    summarize reads in the arm's folder.
 floor() {
-  run boot       arm "$PY" -m synthclust.bootstrap_null boot --B 30 --workers "$WORKERS"
+  [ -f "$OUT/bootstrap_null.parquet" ] ||
+    run boot     arm "$PY" -m synthclust.bootstrap_null boot --B 30 --workers "$WORKERS"
   run boot_floor "$PY" -m synthclust.arm_check floor bootstrap_null
 }
 
@@ -104,13 +105,15 @@ check_files() {
 }
 
 # 5. k-hat and MCD, MVD, dG; then RVD and the scale-free metrics; then ARI.
-#    recompute_metrics discards its checkpoints when it finishes, so it is skipped
-#    once its table exists. The other two keep theirs and only merge again.
+#    Each stage discards its checkpoints when it finishes, so it is skipped once
+#    its table exists.
 metrics() {
   [ -f "$OUT/khat_fidelity_full.parquet" ] ||
     run metrics  arm "$PY" -m synthclust.recompute_metrics --workers "$WORKERS"
-  run relative   arm "$PY" -m synthclust.bootstrap_null relative --draws "$M" --workers "$WORKERS"
-  run ari        arm "$PY" -m synthclust.ari_null run --workers "$WORKERS"
+  [ -f "$OUT/relative_metrics.parquet" ] ||
+    run relative arm "$PY" -m synthclust.bootstrap_null relative --draws "$M" --workers "$WORKERS"
+  [ -f "$OUT/ari_pairs.parquet" ] && [ -f "$OUT/ari_boot.parquet" ] ||
+    run ari      arm "$PY" -m synthclust.ari_null run --workers "$WORKERS"
   run ari_floor  "$PY" -m synthclust.arm_check floor ari_boot
   run selftest   arm "$PY" -m synthclust.bootstrap_null selftest
 }

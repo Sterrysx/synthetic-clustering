@@ -98,6 +98,7 @@ def run(args):
     Q = sb.load_all().sort_values(bn.KEYS + ["b"]).reset_index(drop=True)
     assert len(P) == len(units) * rm.N_SYN and len(Q) == len(units) * B, (P.shape, Q.shape)
     P.to_parquet(PAIRS_OUT, index=False); Q.to_parquet(BOOT_OUT, index=False)
+    sp.discard(); sb.discard()
     print("[ari] wrote", PAIRS_OUT, P.shape, BOOT_OUT, Q.shape, flush=True)
 
 

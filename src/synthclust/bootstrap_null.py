@@ -42,7 +42,8 @@ tables    Renders both JSON files as markdown tables
 Checkpointing: one shard per (scenario, replicate) unit under
 results/.partial_bootstrap_null/ and results/.partial_relative_metrics/
 (written atomically by checkpoint.ScenarioStore; git-ignored). A killed run
-resumes; --restart discards the shards of that stage only.
+resumes; --restart discards the shards of that stage only. The shards are
+removed once the merged table is written, so a later run computes again.
 
 Definitions
   within-component SD s_w: pooled within-PLANTED-group SD per coordinate in the
@@ -216,6 +217,7 @@ def stage_boot(args):
     df = store.load_all().sort_values(["scen_idx", "rep", "b", "algo"]).reset_index(drop=True)
     assert len(df) == len(units) * args.B * len(ALGOS), df.shape
     df.to_parquet(BOOT_OUT, index=False)
+    store.discard()
     print("[boot] wrote", BOOT_OUT, df.shape, flush=True)
 
 
@@ -271,6 +273,7 @@ def stage_relative(args):
     df = store.load_all().sort_values(KEYS + ["syn_idx"]).reset_index(drop=True)
     assert len(df) == len(units) * args.draws, df.shape
     df.to_parquet(REL_OUT, index=False)
+    store.discard()
     print("[relative] wrote", REL_OUT, df.shape, flush=True)
 
 
