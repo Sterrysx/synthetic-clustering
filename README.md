@@ -1,163 +1,121 @@
 # Cluster analysis of CART-synthesised data
 
-Code for the article in `manuscript/`. It asks how well k-means and Ward's
-method find the same groups in synthetic data (synthpop CART) as in the
-original data.
+The study compares k-means and Ward clustering on original and synthetic
+data. It crosses five factors in 144 scenarios. Each scenario has five
+original datasets and 1,000 CART draws per dataset, for 720,000 pairs.
+A bootstrap measures how much clustering changes from resampling alone.
+The diabetes case study repeats the comparison for six variable orders.
 
-The design crosses five factors into 144 scenarios: number of groups, group
-separation, dimension, correlation and distribution (Normal or Gamma). Each
-scenario has 5 original datasets and 1000 synthetic draws of each, so 720,000
-original–synthetic pairs. A bootstrap of the original data gives the floor:
-the change that resampling alone causes. A case study repeats the analysis on
-the Reaven & Miller (1979) diabetes data.
+## Run the study
 
-## What is in the repository
+Use GNU Make, Bash, uv, Python 3.11 or later and R with ICU. The papers need
+latexmk, pdfLaTeX and BibTeX. Run these commands from the repository root.
+Use a separate copy to keep published results intact.
 
-| shipped | not shipped (made by the pipeline) |
+```bash
+make setup
+make test
+make all WORKERS=18
+```
+
+Setup runs `uv sync --locked --extra dev` and `Rscript simulate/00_setup.R`.
+It installs missing R packages in your personal library and checks Arrow
+on available files. `uv.lock` pins the Python packages. R packages are
+unpinned. The simulation environment used R 4.5.2, synthpop 1.9.2,
+rpart 4.1.24 and Arrow 25.0.0. The stored case metadata in
+`results/case_study/diabetes_synth_info.json` records R 4.5.3, synthpop
+1.9.3 and rpart 4.1.27.
+
+Plan for about 21 GB of datasets. Set `SYNTHCLUST_DATA` to their parent
+directory before running Make. By default the generators create a directory
+named `data` in the repository. Set `SYNTHCLUST_WORKERS` or pass `WORKERS`
+to limit parallel processes. Each analysis worker uses one numerical thread.
+Parquet files default to uncompressed. To change the original files in place,
+use `make convert-codec SYNTHCLUST_PARQUET_CODEC=zstd` after checking R
+supports ZSTD. Add `ARGS=--synthetic` to include synthetic files.
+
+## Stages
+
+`make all` runs `make simulate`, `make analyze` and `make manuscript` in order.
+A numbered target such as `make 04` runs one stage with existing inputs.
+
+| Target | Work |
 |---|---|
-| all code (R and Python), `config.json` | the datasets: 144 original and 144,000 synthetic Parquet files, 21 GB |
-| the summaries every number in the article comes from: `results/*.json` | the large result tables `results/*.parquet` (about 160 MB) |
-| the table and figure files: `manuscript/tables/`, `manuscript/figures/` | |
-| the seed of every scenario: `results/scenario_index.csv` | |
-| the m = 100 rerun table `results/khat_fidelity_full_m100.parquet`, read by `v5_tables.py` | |
-| the case-study original data `results/case_study/diabetes_original.csv` | |
+| 00 | Install packages and check codecs |
+| 01 | Generate 144 original files |
+| 02 | Generate 144,000 synthetic files |
+| 03 | Synthesize diabetes data in six orders |
+| 04 | Measure cluster count agreement and geometric fidelity |
+| 05 | Compute the bootstrap floor and relative metrics |
+| 06 | Measure partition agreement with the adjusted Rand index (ARI) |
+| 07 | Analyse all six case orders |
+| 08 | Write summaries and sensitivity results |
+| 09 | Write LaTeX tables and the Markdown appendix |
+| 10 | Draw nine figures in PDF and PNG |
+| manuscript | Build both papers with `manuscript/build.sh` |
 
-## Software
+The R stages live in `simulate/`, the Python stages in `analyze/`.
+For example, run `.venv/bin/python -m analyze.05_floor boot` for the
+bootstrap alone. The analysis scales both datasets with the original
+dataset's mean and standard deviation.
 
-The stored results were made with:
+Use `make status` for one snapshot or `make watch` in another terminal for
+progress and estimated time left. Each stage logs under `results/` in a
+directory named `logs`. Restart with the same command. Make checks each
+completion stamp and its outputs. The generators keep completed files.
+Analysis stages keep a checkpoint per scenario and replicate until merge.
+`make all FROM=05` checks earlier outputs before continuing at 05.
+Use a fresh copy and dataset root when changing the design.
 
-- Python 3.12.13: scikit-learn 1.9.0, numpy 2.5.1, scipy 1.18.0, pandas 3.0.5,
-  pyarrow 25.0.0, statsmodels 0.15.0. `uv.lock` pins every package.
-- R 4.5.2: synthpop 1.9.2, rpart 4.1.24, arrow 25.0.0, mvtnorm, jsonlite;
-  rrcov 1.7.7 for the case study.
+## Inputs and outputs
 
-## Install
+`config.json` sets the design. `results/scenario_index.csv` records the
+scenario seeds and order. The synthetic seed is
+`16 + g × 10000000 + r × 100000 + offset + d`. Here g is the one-based
+ICU sort position, r the replicate and d the draw. The offset is zero
+for proper synthesis and 50,000 for nonproper synthesis.
 
-You need [uv](https://docs.astral.sh/uv/) and R.
+Git includes the summaries in `results/`, the case original in
+`results/case_study/diabetes_original.csv`, and the paper's tables and
+figures in `manuscript/tables/` and `manuscript/figures/`. Generate the
+five large analysis tables and case draws locally. Keep these inputs
+for the sensitivity analyses and scaling plot.
 
-```bash
-uv sync --extra dev     # Python environment in .venv (dev adds pytest)
-Rscript R/setup.R       # R packages, into your personal R library
-```
+- `results/khat_fidelity_full_m100.parquet`
+- `results/n50_m100/` (see `docs/RERUN_n50_m100.md`)
+- `results/scaling_timings.json`
 
-`R/setup.R` installs only what is missing and never writes to the system
-library. It also prints which Parquet codecs `arrow` supports. The
-default codec is `uncompressed`. To use ZSTD instead, set
-`SYNTHCLUST_PARQUET_CODEC=zstd`; `R/setup.R` says how to get an `arrow` build
-that supports it. `uv run convert-codec` rewrites existing files from one codec
-to the other without changing a value.
+The historical report `results/bootstrap_results.md` and the figure
+`manuscript/figures/fig_scaling.pdf` and its PNG remain separate from
+the generated appendix and supplementary scaling figure.
 
-## Reproduce
+## Checks
 
-One command runs every stage, from the data to the PDFs:
+`make verify` checks dataset names, readability and row counts. With the
+datasets and merged tables in place, run `make check`. It compares 12 units
+at draws 1, 500 and 1,000 and bootstrap indices 0 and 29. It rebuilds
+outputs, originals and the first synthetic draw in temporary directories.
+Rows and draws must match exactly. The 24 correlated Normal originals can
+differ by up to 4e-15 across LAPACK builds. For historical summaries the
+check allows relative rounding of 1e-9. If figure bytes differ it compares
+pixels, using pdftoppm for PDFs.
 
-```bash
-make all          # runs scripts/pipeline.py
-make watch        # in a second terminal: progress, read only
-make status       # what exists now
-```
+Use `make check-full BASE="$BASE"` with an independent complete reference
+tree. This runs `checks/compare.py` with exact values and figure bytes.
+`make seeds` checks independent seeds. `make diagnose` times one R task.
 
-The pipeline has 11 phases. Each one is skipped when its output exists and is
-newer than its input. A killed run continues where it stopped: the data
-generators skip files that exist, and the analysis stages keep one checkpoint
-per (scenario, replicate) unit in `results/.partial_<stage>/`. Start at a later
-phase with `uv run python scripts/pipeline.py --from N`.
+Supplementary Table S9 includes a separate clustering workload estimated
+at 3.6–4.8 hours on 18 workers. It scales each dataset separately.
+Run `make timing` for the sample, `make timing-threads` for the thread
+benchmark or `make timing-full` for all draws. These times are excluded
+from the default run.
 
-| | phase | command run by the pipeline | wall time, 18 workers |
-|---|---|---|---|
-| 1 | environment | `Rscript R/setup.R`, `uv sync` | |
-| 2 | original data | `Rscript R/generate_original.R` | seconds |
-| 3 | synthetic data | `Rscript R/generate_synthetic.R` | 1.24 h |
-| 4 | clustering | `uv run run-clustering` | 3.6–4.8 h |
-| 5 | fidelity metrics | `uv run recompute-metrics` | 4.44 h |
-| 6 | bootstrap floor | `python -m synthclust.bootstrap_null boot` | 6 min |
-| 7 | scale-free metrics | `python -m synthclust.bootstrap_null relative` | 12 min |
-| 8 | partition agreement (ARI) | `python -m synthclust.ari_null run` | |
-| 9 | case study | `scripts/case_study/diabetes_synth.R`, `diabetes_orders.R`, `diabetes_analysis.py` | minutes |
-| 10 | tables and figures | `bootstrap_null summarize` and `tables`, `ari_null summarize` and `table`, `v5_tables`, `make-supp-table`, `make-figures`, the case-study tables | 20 s |
-| 11 | manuscript | `manuscript/build.sh main`, `build.sh supplementary` | 5 s |
+## Nonproper synthesis
 
-Times are from an AMD Ryzen 9 9900X (12 cores, 46 GiB); Supplementary Table S9
-gives how each was measured. No later phase reads the output of phase 4. It
-stays because the article reports its cost. Cost grows linearly with `m` and
-with the number of scenarios, and with the square of `N`.
-
-## Check that the code still gives the stored results
-
-```bash
-make check-same   # about 2 minutes
-```
-
-`check_same` has four parts. `rows` recomputes a fixed sample of rows from the
-raw data and compares them with the stored tables, value for value. `outputs`
-rebuilds every summary, table and figure and compares it with the committed
-file. `original` and `synthesis` run the R generators again (all 144 original
-datasets, and draw 1 of every scenario) and compare the files. Run it after any
-change to the code. It needs the datasets and the stored result tables.
-
-The original datasets are equal to the stored ones in 120 of 144 files. The
-other 24, the correlated Normal scenarios, differ by at most 4e-15, the last
-digit, because their eigen decomposition depends on the LAPACK build.
-
-## Seeds
-
-`config.json` sets `random_seed_base = 16`. The seed of a synthetic draw is
-
-    base + g * 10^7 + r * 10^5 + offset + d
-
-with g the scenario's position in R's sorted file list, r the replicate and d
-the draw. The offset is 0 for the main arm and 50,000 for the non-proper arm,
-so the two arms never share a seed while m ≤ 50,000. R's `sort()` depends on
-the locale, so `R/common.R` fixes the sort order (ICU, en_US) in the generator
-and its workers. `results/scenario_index.csv` lists g, the Python index s used
-by the bootstrap seeds, and the seed of each scenario; `generate_synthetic.R`
-stops if its file order differs from that table. Checked: the synthesis gives
-the same files under the C, C.UTF-8 and en_US.UTF-8 locales.
-
-## Workers and memory
-
-`SYNTHCLUST_WORKERS` sets the number of worker processes for every stage, R and
-Python. The default is the number of cores minus 2. Each worker holds the
-pairwise distances of one dataset, about `(N/1000)^2 × 8 MB`: small at the
-default `N = 1000`, but 800 MB at `N = 10000`.
-
-## The non-proper arm
-
-`synthpop::syn()` resamples the data before it fits each variable's tree when
-`proper = TRUE`, the setting used in the main study. The non-proper arm repeats
-the study with `proper = FALSE` and splits the distortion into a tree part and a
-resampling part:
-
-```bash
-REFERENCE=<folder with this arm's pilot draws> bash scripts/run_nonproper_arm.sh
-```
-
-It writes `data/synthetic_nonproper/`, `results/nonproper/`,
-`results/arm_split.json` and `manuscript/tables/tabS_arms.tex`, and never
-changes the main arm's files. Run it again after a kill: each step continues or
-is skipped when done.
-
-## Layout
-
-```
-config.json               the design: N, p, k, rho, separation, m, seeds
-R/                        data generation: generate_original.R, generate_synthetic.R, setup.R
-src/synthclust/           the Python stages (one module per stage) and paths.py
-scripts/pipeline.py       runs every stage in order
-scripts/case_study/       the diabetes case study
-scripts/checks_v5/        checks cited in the supplementary material
-scripts/run_nonproper_arm.sh   the non-proper arm
-results/                  summaries (JSON), case-study results, seed table
-manuscript/               the article, its tables and figures
-docs/RERUN_n50_m100.md    how the n = 50, m = 100 rerun was made
-tests/                    tests of the checkpoint and resume code
-```
-
-## Notes
-
-- Two stages standardise the data in different ways, on purpose.
-  `run_clustering.py` scales each dataset on its own. `recompute_metrics.py`
-  fits the scaler on the original data and applies it to the synthetic data,
-  so MCD and MVD are distances in one coordinate system. Its docstring says
-  why.
-- `manuscript/build.sh` runs `latexmk -pdf` and exits non-zero when LaTeX fails.
+After completing the proper study, set `PILOT` to the directory containing
+nonproper draws 1–10 for all 144 scenarios. Run
+`make arm ARM=nonproper REFERENCE="$PILOT"`. This disables resampling
+before fitting each tree. It checks both arms, the case data and both
+bootstrap floors. It keeps separate datasets, results and logs, adds a
+nonproper suffix to the case files and writes the cross-arm split and
+two extra tables. Use `make status ARM=nonproper` and `make check ARM=nonproper`.

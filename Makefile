@@ -1,203 +1,243 @@
-# Pipeline for the synthetic-data clustering study: per-stage targets, from
-# the R data generators to the manuscript PDFs.
-#
-#   make all        run every phase that is not done yet (scripts/pipeline.py)
-#   make help       list targets
-#   make status     show which datasets and results exist now
-#
-# Reads config.json (m). Writes data/ (under SYNTHCLUST_DATA, default the repo),
-# results/ and manuscript/.
-#
-# Stages are guarded by their outputs, so `make all` after an interrupted run
-# continues rather than restarting. Every stage also resumes mid-stage:
-# synthesis skips SD files that already exist, clustering checkpoints each of
-# the 144 design scenarios, and metrics checkpoints each of the 720 (scenario,
-# replicate) units. So a kill costs ~9 min of metrics work, not the ~43 min a
-# whole scenario takes.
-#
-# ESTIMATED wall times at m = 1000, 18 workers, on a 24-core workstation. Each
-# is a per-unit cost measured on that machine, multiplied out:
-#   synthesis   ~1.1 h   from 37.7 files/s measured during an m = 1000 synthesis
-#   clustering  ~3.6-4.8 h  from 18-24 ms/pair on a sample (Table S9)
-#   recompute   ~5.2 h   from 26.1 ms/pair, from a complete m = 100 run (1880 s)
-
-SHELL      := /bin/bash
-.SHELLFLAGS := -eu -o pipefail -c
+# Purpose: Run the study one stage at a time with one worker budget.
+# Usage:   make help
+# Reads:   config.json, simulation inputs and stored results.
+# Writes:  datasets, results, logs, completion stamps and manuscript files.
+SHELL := bash
+.SHELLFLAGS := -euo pipefail -c
+.ONESHELL:
+.NOTPARALLEL:
 .DELETE_ON_ERROR:
+.DEFAULT_GOAL := all
 
-REPO       := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
-# Where data/ lives. The R and Python code read SYNTHCLUST_DATA, so it is exported.
-DATA_ROOT  ?= $(or $(SYNTHCLUST_DATA),$(REPO))
-export SYNTHCLUST_DATA := $(DATA_ROOT)
-UV         ?= uv
-RSCRIPT    ?= Rscript
+PY := .venv/bin/python
+UV ?= uv
+RSCRIPT ?= Rscript
+ARM ?= proper
+DATA_ROOT ?= $(or $(SYNTHCLUST_DATA),$(CURDIR))
+export SYNTHCLUST_DATA := $(abspath $(DATA_ROOT))
+export SYNTHCLUST_ARM := $(ARM)
+export SYNTHCLUST_PARQUET_CODEC ?= uncompressed
+export PYTHONDONTWRITEBYTECODE := 1
+export REFERENCE BASE
+ifneq ($(WORKERS),)
+export SYNTHCLUST_WORKERS := $(WORKERS)
+endif
+OUT := results$(if $(filter nonproper,$(ARM)),/nonproper)
+LOG := $(OUT)/logs
+PROGRESS := $(PY) -m checks.progress
+PROPER := SYNTHCLUST_ARM=proper
+NUMBERS := 00 01 02 03 04 05 06 07 08 09 10
 
-# Uncompressed by default: ZSTD saves only ~2-4% disk here, and a minimal
-# `arrow` build cannot read it. Override with `make all SYNTHCLUST_PARQUET_CODEC=zstd`.
-SYNTHCLUST_PARQUET_CODEC ?= uncompressed
-export SYNTHCLUST_PARQUET_CODEC
+ifneq ($(ARM),proper)
+ifneq ($(ARM),nonproper)
+$(error ARM must be proper or nonproper)
+endif
+ifneq ($(filter all simulate analyze manuscript,$(or $(MAKECMDGOALS),all)),)
+$(error Use make arm ARM=nonproper REFERENCE=DIR)
+endif
+endif
+ifneq ($(FROM),)
+ifneq ($(filter $(NUMBERS),$(firstword $(FROM))),$(FROM))
+$(error FROM must be 00 through 10)
+endif
+endif
+STAGES := $(subst 05,05-boot 05-relative,$(NUMBERS)) manuscript split case-table
+EARLIER := $(subst 05,05-boot 05-relative,$(wordlist 1,$(or $(FROM),0),$(NUMBERS)))
 
-OD_DIR     := $(DATA_ROOT)/data/original
-SD_DIR     := $(DATA_ROOT)/data/synthetic
-RESULTS    := $(REPO)/results
-MANUSCRIPT := $(REPO)/manuscript
-
-CLUSTER_OUT  := $(RESULTS)/clustering_results.parquet
-FIDELITY_OUT := $(RESULTS)/khat_fidelity_full.parquet
-SUPP_TABLE   := $(MANUSCRIPT)/supp_table.tex
-MAIN_PDF     := $(MANUSCRIPT)/main.pdf
-
-# Expected file counts, read from config.json -- the single source of truth for m.
-M      := $(shell python3 -c "import json;print(json.load(open('$(REPO)/config.json'))['simulation']['m'])")
-N_OD   := 144
-N_SD   := $(shell echo $$(( $(N_OD) * $(M) )) )
-
-# count <dir> <pattern>: finished data files only (not .tmp files); 0 when <dir> is absent.
-count = find $(1) -maxdepth 1 -name '$(2)' 2>/dev/null | wc -l || true
-N_OD_NOW = $(call count,$(OD_DIR),OD_*.parquet)
-N_SD_NOW = $(call count,$(SD_DIR),SD_*.parquet)
-
-.PHONY: all help watch setup original synthetic cluster metrics figures manuscript \
-        verify test check-same status clean-results clean-data distclean
-
-# scripts/pipeline.py runs every phase. It prints "phase i/N", reads each stage's
-# progress from disk to show an ETA, logs stage output under results/logs/, and
-# resumes where a kill left off. The per-stage targets below run one stage by hand.
-all:
-	$(UV) run python $(REPO)/scripts/pipeline.py
-	@$(MAKE) --no-print-directory status
-
-# Read-only view of the same phase table, safe to attach mid-run from any terminal.
-watch:
-	@$(UV) run python $(REPO)/scripts/pipeline.py --watch
+.PHONY: all simulate analyze $(NUMBERS) 05-boot 05-relative manuscript help status watch
+.PHONY: setup original synthetic metrics figures check-same
+.PHONY: arm preflight boot-floor pilot ari-floor split case-table
+.PHONY: check check-full test verify convert-codec timing timing-full timing-threads diagnose seeds
+.PHONY: clean-results clean-data distclean
 
 help:
-	@echo "Targets:"
-	@echo "  all          every phase, data to PDFs, with progress + ETA (scripts/pipeline.py)"
-	@echo "  watch        read-only phase view; attach any time, any terminal"
-	@echo "  setup        install R packages, check arrow has the needed codec"
-	@echo "  original     generate the $(N_OD) original datasets"
-	@echo "  synthetic    generate the $(N_SD) synthetic datasets (resumable)"
-	@echo "  cluster      run clustering       (resumes per scenario)"
-	@echo "  metrics      recompute fidelity   (resumes per scenario x replicate)"
-	@echo "  figures      figures + supplementary table"
-	@echo "  manuscript   build both PDFs"
-	@echo "  verify       check every parquet is readable and complete"
-	@echo "  test         run the resume/checkpoint regression tests"
-	@echo "  status       what exists now"
-	@echo "  clean-results  delete derived results, keep the datasets"
-	@echo "  clean-data     delete the synthetic datasets"
-	@echo
-	@echo "Current: m = $(M), expecting $(N_OD) OD and $(N_SD) SD files"
-	@echo "Codec:   $(SYNTHCLUST_PARQUET_CODEC)"
+	@cat <<'HELP'
+	make all [FROM=05]    proper study, then both papers. Check earlier stages before FROM.
+	make simulate         00 setup, 01 original, 02 synthetic, 03 case synthesis
+	make analyze          04 fidelity, 05 bootstrap and relative metrics, 06 ARI
+	Stages 07 to 10       07 case analysis, 08 numbers, 09 tables and Markdown, 10 figures
+	make 00 ... make 10   one stage. Aliases: setup original synthetic metrics figures
+	make manuscript       build main and supplementary PDFs
+	make arm ARM=nonproper REFERENCE=DIR
+	    Check versions, proper inputs, pilot and case. Run both floors, synthesis,
+	    verification, metrics, summaries, arm split and all six case orders.
+	make status | watch   read disk progress and ETA. Use ARM=nonproper for the other arm.
+	make check            sample rows, outputs, originals and first draws (alias check-same)
+	make check-full BASE=DIR   compare the full study against a reference tree
+	make test | verify | convert-codec | diagnose | seeds
+	make timing | timing-threads | timing-full   optional benchmarks
+	make clean-results | clean-data | distclean   require confirmation
+	HELP
 
-# ---- environment ------------------------------------------------------------
-# Runs every time. It is safe to repeat (it installs only what is missing), and
-# it is the step that catches an `arrow` without the codec the datasets need.
-setup:
-	@echo "==> R packages and arrow codec support"
-	$(RSCRIPT) $(REPO)/R/setup.R
-	@echo "==> python environment"
-	$(UV) sync
+# 1. Run independent stages in order, even under make -j.
+all: simulate analyze manuscript
+simulate: 00 01 02 03
+analyze: 04 05 06 07 08 09 10
+05: 05-boot 05-relative
+setup: 00
+original: 00 01
+synthetic: original 02
+metrics: 04
+figures: 10
+check-same: check
 
-# ---- data -------------------------------------------------------------------
-# Guarded on the count of finished files, so an interrupted synthesis is not
-# mistaken for a finished one.
-original: setup
-	@n=$$($(N_OD_NOW)); \
-	if [ "$$n" -eq "$(N_OD)" ]; then \
-	  echo "==> original data present ($$n files), skipping"; \
-	else \
-	  echo "==> generating original data ($$n/$(N_OD) present)"; \
-	  $(RSCRIPT) $(REPO)/R/generate_original.R; \
+# 2. A stamp is valid only with all outputs present. Keep the log on failure.
+define start
+mkdir -p "$(LOG)"
+log="$(LOG)/$@.log"
+stamp="$(LOG)/$@.done"
+echo "$@  $$log"
+rm -f "$$stamp"
+{
+endef
+define finish
+} >>"$$log" 2>&1
+touch "$$stamp"
+echo "$@  done in $${SECONDS}s"
+endef
+
+define cmd.00
+$(UV) sync --locked --extra dev
+$(RSCRIPT) simulate/00_setup.R
+endef
+cmd.01 = $(RSCRIPT) simulate/01_original.R
+cmd.02 = $(RSCRIPT) simulate/02_synthetic.R
+define cmd.03
+$(RSCRIPT) simulate/03_case_study.R
+casefile=results/case_study/diabetes_synthetic$(if $(filter nonproper,$(ARM)),_nonproper)
+cmp "$$casefile.csv" "$${casefile}_glucose-insulin-sspg.csv"
+endef
+cmd.04 = $(PY) -m analyze.04_fidelity
+cmd.05-boot = $(PY) -m analyze.05_floor boot
+cmd.05-relative = $(PY) -m analyze.05_floor relative
+cmd.06 = $(PY) -m analyze.06_ari
+cmd.07 = $(PY) -m analyze.07_case_study
+cmd.08 = $(PY) -m analyze.08_numbers
+cmd.09 = $(PY) -m analyze.09_tables $(if $(filter nonproper,$(ARM)),md)
+cmd.10 = $(PY) -m analyze.10_figures
+define cmd.manuscript
+manuscript/build.sh main
+manuscript/build.sh supplementary
+endef
+define cmd.split
+$(PROPER) $(PY) -m analyze.08_numbers --split
+$(PROPER) $(PY) -m analyze.09_tables arm-split
+endef
+cmd.case-table = $(PROPER) $(PY) -m analyze.09_tables case --tag _nonproper
+
+# Rebuild downstream outputs after a prerequisite finishes again.
+inputs.02 = 01
+inputs.04 = 02
+inputs.05-boot = 01
+inputs.05-relative = 02
+inputs.06 = 02
+inputs.07 = 03
+inputs.08 = 04 05-boot 05-relative 06
+inputs.09 = 08 $(if $(filter proper,$(ARM)),07)
+inputs.10 = 07 08
+inputs.split = 08
+inputs.case-table = 07
+
+$(EARLIER):
+	@$(PROGRESS) --require $@
+
+$(filter-out $(EARLIER),$(STAGES)):
+	@stamp="$(LOG)/$@.done"
+	if [[ "$@" != 00 && "$@" != manuscript && -f "$$stamp" ]]; then
+	    fresh=yes
+	    for input in config.json $(addprefix $(LOG)/,$(addsuffix .done,$(inputs.$@))); do
+	        if [[ "$$input" -nt "$$stamp" ]]; then fresh=no; fi
+	    done
+	    if [[ "$$fresh" == yes ]] && $(PROGRESS) --require $@; then echo "$@  complete"; exit 0; fi
 	fi
+	$(start)
+	$(cmd.$@)
+	$(PROGRESS) --require $@
+	$(finish)
 
-synthetic: original
-	@n=$$($(N_SD_NOW)); \
-	if [ "$$n" -eq "$(N_SD)" ]; then \
-	  echo "==> synthetic data complete ($$n files), skipping"; \
-	else \
-	  echo "==> generating synthetic data ($$n/$(N_SD) present; existing files are kept)"; \
-	  $(RSCRIPT) $(REPO)/R/generate_synthetic.R; \
-	fi
+# 3. Keep the main arm read-only during the nonproper study.
+arm: preflight 05-boot boot-floor 02 pilot 04 05-relative 06 ari-floor 08 09 split 03 07 case-table
 
-# ---- analysis ---------------------------------------------------------------
-# A stamp file records which m the datasets were built for. Without it, results
-# from another m would satisfy make's file guards, the analysis would be skipped,
-# and the manuscript would show numbers from the other design. Changing m in
-# config.json changes the stamp name and forces both stages to rerun.
-STAMP := $(RESULTS)/.design-m$(M)
+preflight:
+	@[[ "$(ARM)" == nonproper && -d "$$REFERENCE" && -z "$(FROM)" ]] || {
+	    echo "Use make arm ARM=nonproper REFERENCE=DIR" >&2; exit 1
+	}
+	$(start)
+	$(PROPER) $(PROGRESS) --require 01 02 03 04 05-boot 05-relative 06 07 08
+	$(PROPER) $(PY) -m checks.verify --quiet --complete
+	$(PROPER) $(PY) -m checks.arm fingerprint
+	while IFS=, read -r g s tag rest; do
+	    [[ "$$g" != g ]] || continue
+	    for d in {1..10}; do
+	        file="$$REFERENCE/SD_cart_$${tag}_syn$$d.parquet"
+	        [[ -f "$$file" ]] || { echo "Missing pilot file $$file"; exit 1; }
+	    done
+	done < results/scenario_index.csv
+	$(RSCRIPT) -e 'print(R.version.string); for (p in c("synthpop","rpart","arrow","rrcov")) cat(p, as.character(packageVersion(p)), "\n")'
+	$(PY) -c 'import sys, sklearn, numpy, scipy, pandas, pyarrow, statsmodels; print(sys.version); [print(m.__name__, m.__version__) for m in (sklearn, numpy, scipy, pandas, pyarrow, statsmodels)]'
+	$(PY) -m checks.arm preflight --reference "$$REFERENCE"
+	scratch=$$(mktemp -d)
+	trap 'rm -rf "$${scratch:?}"' EXIT
+	$(PROPER) SYNTHCLUST_RESULTS="$$scratch" $(RSCRIPT) simulate/03_case_study.R
+	cmp "$$scratch/case_study/diabetes_synthetic.csv" results/case_study/diabetes_synthetic.csv
+	$(finish)
 
-$(STAMP): | synthetic
-	@n=$$($(N_SD_NOW)); \
-	if [ "$$n" -ne "$(N_SD)" ]; then \
-	  echo "synthetic data incomplete ($$n/$(N_SD)); not stamping" >&2; exit 1; \
-	fi
-	@mkdir -p $(RESULTS) && rm -f $(RESULTS)/.design-m* && touch $@
-	@echo "==> datasets complete for m = $(M)"
+boot-floor:
+	@$(start)
+	$(PY) -m checks.arm floor bootstrap_null
+	$(finish)
 
-$(CLUSTER_OUT): $(STAMP)
-	@echo "==> clustering (checkpoints each scenario; a kill loses only those in flight)"
-	$(UV) run run-clustering
+pilot:
+	@$(start)
+	$(PY) -m checks.verify --quiet --complete
+	$(PY) -m checks.arm fingerprint
+	$(PY) -m checks.arm same-files "$$REFERENCE" "$$SYNTHCLUST_DATA/data/synthetic_nonproper"
+	$(finish)
 
-cluster: $(CLUSTER_OUT)
+ari-floor:
+	@$(start)
+	$(PY) -m checks.arm floor ari_boot
+	$(PY) -m analyze.05_floor selftest
+	$(finish)
 
-$(FIDELITY_OUT): $(CLUSTER_OUT)
-	@echo "==> recomputing fidelity metrics (checkpoints each scenario-replicate unit)"
-	$(UV) run recompute-metrics
-
-metrics: $(FIDELITY_OUT)
-
-# ---- outputs ----------------------------------------------------------------
-$(SUPP_TABLE): $(FIDELITY_OUT)
-	$(UV) run make-supp-table
-
-figures: $(FIDELITY_OUT) $(SUPP_TABLE)
-	@echo "==> figures"
-	$(UV) run make-figures
-
-$(MAIN_PDF): figures
-	@echo "==> manuscript"
-	cd $(MANUSCRIPT) && ./build.sh main && ./build.sh supplementary
-
-manuscript: $(MAIN_PDF)
-
-# ---- checks -----------------------------------------------------------------
-verify:
-	$(UV) run verify-data
-
+# 4. Read-only views and standalone checks.
+status watch:
+	@$(PROGRESS) $(if $(filter watch,$@),--watch)
+check:
+	$(PY) -m checks.same
+check-full:
+	@: "$${BASE:?set BASE to the reference tree}"
+	scratch=$$(mktemp -d)
+	trap 'rm -rf "$${scratch:?}"' EXIT
+	ln -s "$$SYNTHCLUST_DATA/data" "$$PWD/results" "$$PWD/manuscript" "$$scratch/"
+	$(PY) -m checks.compare --only data,rows,outputs --arm $(ARM) "$$BASE" "$$scratch"
 test:
-	$(UV) run --extra dev python -m pytest tests/ -q
+	$(PY) -m pytest -q tests
+verify:
+	$(PY) -m checks.verify --complete
+convert-codec:
+	$(PY) -m checks.convert_codec --codec "$$SYNTHCLUST_PARQUET_CODEC" $(ARGS)
+timing:
+	$(PY) -m checks.timing sample
+timing-full:
+	$(PY) -m checks.timing full
+timing-threads:
+	$(PY) -m checks.timing threads
+diagnose:
+	$(RSCRIPT) checks/timing.R
+seeds:
+	$(PY) -m checks.seeds
 
-# About 2 minutes: sampled rows, every rebuilt output and synthesis draw 1 must equal
-# the stored results. Run it after any code change and after a rerun.
-check-same:
-	PYTHONPATH=$(REPO)/src $(UV) run python -m synthclust.check_same
+# 5. Keep original datasets, archived inputs and tracked paper files.
+clean-results distclean:
+	@read -rp "Delete merged $(ARM) tables and stamps$(if $(filter distclean,$@), and the virtual environment)? Type yes: " answer
+	[[ "$$answer" == yes ]]
+	rm -f $(OUT)/{khat_fidelity_full,bootstrap_null,relative_metrics,ari_pairs,ari_boot}.parquet $(LOG)/*.done
+	if [[ "$@" == distclean ]]; then rm -rf .venv; fi
 
-status:
-	@printf "  %-26s %s\n" "config m"        "$(M)"
-	@printf "  %-26s %s / %s\n" "original files" "$$($(N_OD_NOW))" "$(N_OD)"
-	@printf "  %-26s %s / %s\n" "synthetic files" "$$($(N_SD_NOW))" "$(N_SD)"
-	@for f in $(CLUSTER_OUT) $(FIDELITY_OUT) $(MAIN_PDF); do \
-	  if [ -f "$$f" ]; then s=$$(date -r "$$f" '+%Y-%m-%d %H:%M'); else s="ABSENT"; fi; \
-	  printf "  %-26s %s\n" "$$(basename $$f)" "$$s"; \
-	done
-
-# ---- cleaning ---------------------------------------------------------------
-# `all` never deletes data/ or results/: regenerating them takes hours of
-# compute. Each clean target names exactly what it removes.
-clean-results:
-	rm -f $(CLUSTER_OUT) $(FIDELITY_OUT)
-	rm -f $(MANUSCRIPT)/figures/*.pdf $(MANUSCRIPT)/figures/*.png $(SUPP_TABLE)
-	@echo "Derived results removed. Datasets kept."
-
-# The original data is kept. It takes seconds to make, but on another LAPACK
-# build 24 files differ in the last digit, and the synthesis starts from them.
 clean-data:
-	@echo "This deletes $(N_SD) synthetic files (hours to regenerate)."
-	@read -p "Type yes to continue: " a; [ "$$a" = yes ]
-	find $(SD_DIR) -maxdepth 1 -name 'SD_*.parquet' -delete
-
-distclean: clean-results
-	rm -rf $(REPO)/.venv $(MANUSCRIPT)/*.aux $(MANUSCRIPT)/*.log \
-	       $(MANUSCRIPT)/*.bbl $(MANUSCRIPT)/*.blg $(MANUSCRIPT)/*.out
+	@dir="$$SYNTHCLUST_DATA/data/synthetic$(if $(filter nonproper,$(ARM)),_nonproper)"
+	read -rp "Delete synthetic draws under $$dir? Type yes: " answer
+	[[ "$$answer" == yes ]]
+	find "$$dir" -maxdepth 1 -name 'SD_cart_*.parquet' -delete
+	rm -f $(LOG)/*.done

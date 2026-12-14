@@ -5,10 +5,11 @@
 import re
 import subprocess
 
-from synthclust.paths import REPO
+from analyze.design import REPO
 
 PRIVATE = re.compile(r"/home/|~/Desktop|ml-research|markov-tfg|claude-science")
-ROOTS = ("R/", "src/", "scripts/", "tests/", "docs/", "README.md", "Makefile", "config.json")
+ROOTS = ("simulate/", "analyze/", "checks/", "tests/", "docs/", "README.md", "Makefile",
+         "config.json", "pyproject.toml")
 
 
 def test_no_local_paths():
