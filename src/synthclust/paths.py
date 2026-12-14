@@ -1,15 +1,21 @@
-"""Filesystem layout, resolved once.
+"""File layout and run settings, resolved once from environment variables.
 
-DATA_ROOT is where the generated datasets live. It defaults to the directory
-this package sits in, but the datasets are large (2.1 GB) and are typically kept
-outside the repo, so override it:
+Usage:
+    from synthclust.paths import RESULTS_DIR, SYNTHETIC_DIR, WORKERS, require
+
+Reads and writes no files. It only builds paths (CONFIG is config.json).
+
+DATA_ROOT is where the generated datasets live. It defaults to the repository
+root. The datasets are large (about 21 GB at m = 1000) and are often kept
+outside the repository, so it can be set:
 
     export SYNTHCLUST_DATA=/path/to/clustering
 
-RESULTS_DIR and FIGURES_DIR are inside the repo and are created on demand.
+RESULTS_DIR and FIGURES_DIR are inside the repository. The stages create them
+when needed.
 
 SYNTHCLUST_ARM selects the synthesis arm. "proper" (the default) is the main
-study: syn(..., proper = TRUE). "nonproper" is the same call with proper = FALSE;
+study: syn(..., proper = TRUE). "nonproper" is the same call with proper = FALSE.
 R/generate_synthetic.R reads the same variable. Each arm has its own synthetic
 folder and its own results folder, so a stage can never resume from, merge or
 overwrite the files of the other arm.
@@ -49,14 +55,20 @@ FIDELITY_RESULTS = RESULTS_DIR / "khat_fidelity_full.parquet"
 
 
 def main_arm_only(stage: str) -> None:
-    """Every stage that writes manuscript tables, figures or text calls this."""
+    """Exit unless the arm is "proper".
+
+    Every stage that writes manuscript tables, figures or text calls this.
+    """
     if ARM != "proper":
         raise SystemExit(f"{stage} writes manuscript files from the proper arm; "
                          f"unset SYNTHCLUST_ARM (it is {ARM!r})")
 
 
 def require(path: Path, hint: str = "") -> Path:
-    """Fail loudly and early rather than deep inside a worker process."""
+    """Return path if it exists, else raise FileNotFoundError (with hint).
+
+    Fails early, not deep inside a worker process.
+    """
     if not path.exists():
         msg = f"missing input: {path}"
         if hint:

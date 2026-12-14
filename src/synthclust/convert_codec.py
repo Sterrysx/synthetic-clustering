@@ -1,27 +1,28 @@
-"""Rewrite the original parquet datasets with a different compression codec.
+"""Rewrite the parquet datasets with a different compression codec.
 
-Workaround for an R `arrow` built without ZSTB support, which fails at read time
-with "Support for codec 'zstd' not built". Python's pyarrow ships all codecs, so
-this converts the files to something a minimal arrow build can read.
+Use it when R's `arrow` package is built without ZSTD support. Such a build fails
+at read time with "Support for codec 'zstd' not built". Python's pyarrow ships
+all codecs, so it can rewrite the files in a codec a minimal arrow build reads.
 
-    uv run convert-codec                 # zstd -> uncompressed, in place
+Usage:
+    uv run convert-codec                    # zstd -> uncompressed, in place
     uv run convert-codec --codec snappy
-    uv run convert-codec --check         # report codecs, change nothing
+    uv run convert-codec --synthetic        # also data/synthetic (many files)
+    uv run convert-codec --check            # report codecs, change nothing
 
-Dropping ZSTD costs little disk here, because float64 measurement noise is
-close to incompressible. Measured over every file:
+Reads and rewrites in place: data/original/*.parquet, and data/synthetic/*.parquet
+with --synthetic (folders follow SYNTHCLUST_DATA and SYNTHCLUST_ARM; see paths.py).
+
+Dropping ZSTD costs little disk, because float64 measurement noise is close to
+incompressible. Measured over every file at m = 100:
 
     data/original    144 files      38.0 MB -> 39.7 MB   (+4.4%)
     data/synthetic   14,400 files    2.12 GB ->  2.17 GB  (+2.4%)
 
 At m = 1000 the synthetic side projects to 21.2 GB -> 21.8 GB.
 
-(Do not estimate this from an alphabetical head of the file list: "p10" sorts
-before "p2" and "p5", so the first files are the widest ones and extrapolating
-from them overstates the total.)
-
-Column data and row order are preserved exactly -- only the storage codec
-changes. Verified by comparing the reloaded table against the original.
+Column data and row order are kept exactly; only the storage codec changes.
+Each rewritten file is read back and compared with the original table.
 """
 import argparse
 import shutil

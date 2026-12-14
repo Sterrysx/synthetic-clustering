@@ -1,17 +1,22 @@
-"""Check every parquet dataset is readable and complete; optionally delete bad ones.
+"""Check that every parquet dataset is readable and complete; optionally delete bad ones.
 
-    uv run verify-data              # report only
+Usage:
+    uv run verify-data              # report only; exit 1 if any file is bad
     uv run verify-data --delete     # remove unreadable/short files so a re-run
                                     # regenerates them
+    uv run verify-data --quiet      # summary lines only
 
-Why this exists: the synthesis script skips a task when its output file already
-exists. If a run is killed while a worker is mid-write, the partial file satisfies
-that check and would be skipped forever, silently poisoning the dataset. Writes
-are now atomic (temp + rename), but any file produced before that change, or by
-an interrupted third-party copy, can still be truncated.
+Reads:  config.json, data/original/*.parquet, data/synthetic/*.parquet
+        (folders follow SYNTHCLUST_DATA and SYNTHCLUST_ARM; see paths.py).
+Writes: nothing, except that --delete removes bad files and stray *.tmp* files.
+
+Why it exists: the synthesis script skips a task when its output file already
+exists. A truncated file would pass that check and be skipped forever. The
+synthesis script writes atomically (temp file + rename), but a file from an
+interrupted copy, or from a run without atomic writes, can still be truncated.
 
 A file is bad if its parquet footer is unreadable, or its row count is not
-N * n_reps as declared by config.json.
+N * n (rows per dataset times replicates) from config.json.
 """
 import argparse
 import json
@@ -29,7 +34,7 @@ def expected_rows() -> int:
 
 
 def check(path: Path, want_rows: int):
-    """Return None if fine, else a reason string."""
+    """Return None if the file is fine, else the reason it is bad."""
     try:
         md = pq.ParquetFile(path).metadata
     except Exception as exc:                       # noqa: BLE001

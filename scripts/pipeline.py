@@ -1,24 +1,29 @@
 """
-Purpose: Drive the whole study, from the R data to the PDFs, with per-phase progress
-         and ETA, resumable at any point.
-Usage:   uv run python scripts/pipeline.py [--watch] [--from N]
+Purpose: Drive the whole study, from the R data to the PDFs, with progress and
+         ETA per phase. It can be stopped and resumed at any point.
+Usage:   uv run python scripts/pipeline.py [--from N]   # run, starting at phase N
+         uv run python scripts/pipeline.py --watch      # read-only view of a run
 Author:  Oriol Farrés
 Date:    2026-07-30
 
-Every phase reports both its progress and its doneness from disk alone, so the run
-can be killed at any moment and continued by relaunching, and a second terminal can
-attach read-only with --watch while it runs.
+Reads:   config.json and every stage's outputs on disk (to measure progress).
+Writes:  everything the stages write (data/, results/, manuscript/), and each
+         stage's output in results/logs/NN_<phase>.log. Runs on the proper arm
+         only; the nonproper arm uses scripts/run_nonproper_arm.sh.
 
-Child stdout goes to results/logs/NN_<phase>.log rather than the terminal: two
-stages draw their own ANSI dashboards (run_clustering._render_dashboard and the
-per-core block in R/generate_synthetic.R) and those escape codes would shred a Rich
-Live region. The bar's tail row shows each log's last line.
+Every phase reads its progress and whether it is done from disk alone. So the run
+can be killed at any moment and continued by starting it again, and a second
+terminal can follow it read-only with --watch.
 
-Stopping: each stage runs in its own session, and Ctrl-C here SIGTERMs that whole
-process group before re-raising. Stages are invoked through .venv/bin directly
-rather than `uv run` for the same reason -- uv puts its child in a separate group,
-so a terminal SIGINT reached this orchestrator but left a 20-worker pool running
-detached, which is how two concurrent runs once ended up sharing 24 cores.
+Child output goes to the log files, not the terminal. Two stages draw their own
+ANSI dashboards (run_clustering._render_dashboard and the per-core block in
+R/generate_synthetic.R), and those escape codes would break the Rich Live
+display. The last column of the progress bar shows each log's last line.
+
+Stopping: each stage runs in its own session (process group). Ctrl-C here sends
+SIGTERM to that whole group, then re-raises. Stages are started from .venv/bin
+directly, not through `uv run`, because uv puts its child in a separate group.
+The group kill would miss that child and leave its worker pool running.
 """
 import argparse
 import json
@@ -78,8 +83,8 @@ def _n(d: Path, pat: str = "*.parquet") -> int:
 
 
 def _shards(stage: str) -> int:
-    # Globbed directly rather than through ScenarioStore.count(): that constructor
-    # mkdir()s the shard directory, and --watch must never write.
+    # Globbed directly, not through ScenarioStore.count(): the ScenarioStore
+    # constructor creates the shard directory, and --watch must never write.
     return _n(RESULTS_DIR / f".partial_{stage}")
 
 
@@ -123,14 +128,14 @@ class Phase(NamedTuple):
 
 
 def _units(stage: str, title: str, cmd: list, out: list) -> Phase:
-    """A checkpointed stage over the 720 (scenario, replicate) units."""
+    """A checkpointed stage over the (scenario, replicate) units (720 at n = 5)."""
     return Phase(title, "units", [cmd], N_UNIT, lambda: _shards(stage),
                  lambda: _newer(out, [STAMP]), shards=stage)
 
 
 PHASES = [
-    # --extra dev: a bare `uv sync` prunes anything outside the default
-    # dependency set, which uninstalled pytest on every run and broke `make test`.
+    # --extra dev: a bare `uv sync` removes anything outside the default
+    # dependency set, including pytest, which `make test` needs.
     Phase("Environment", "",
           [["Rscript", str(REPO / "R/setup.R")], [UV, "sync", "--extra", "dev"]],
           None, lambda: 0, lambda: (REPO / ".venv").exists(), always=True),
@@ -139,8 +144,8 @@ PHASES = [
     Phase("Synthetic data", "files", [["Rscript", str(REPO / "R/generate_synthetic.R")]],
           N_SD, lambda: _n(SYNTHETIC_DIR), lambda: _n(SYNTHETIC_DIR) >= N_SD,
           after=_stamp),
-    # Recovery rates with the per-scenario candidate range; only the timing of
-    # this stage is reported (Table S9), no later phase reads its output.
+    # Recovery rates with the capped candidate range. No later phase reads its
+    # output; only its run time is reported (Supplementary Table S9).
     Phase("Clustering", "scenarios", [[str(BIN / "run-clustering")]],
           N_OD, lambda: _shards("clustering"),
           lambda: _newer([CLUSTERING_RESULTS], [STAMP]), shards="clustering"),
@@ -180,10 +185,11 @@ PHASES = [
 
 
 # ── ETA ──────────────────────────────────────────────────────────────────────
-# Not Rich's TimeRemainingColumn: the estimate comes from the global average, which
-# is what holds up over a stage whose units are minutes long. On resume `completed`
-# starts at whatever was already on disk while `elapsed` starts at zero, so the
-# average is taken over units finished THIS run; that baseline is a task field.
+# Not Rich's TimeRemainingColumn: the estimate uses the average time per unit
+# over the whole run, which stays stable when each unit takes minutes. On resume,
+# `completed` starts at what is already on disk while `elapsed` starts at zero,
+# so the average counts only units finished in this run. The starting count is
+# kept in the task field "base".
 
 def fmt_duration(seconds: float) -> str:
     total = max(0, int(round(seconds)))
@@ -355,8 +361,8 @@ def _kill_group(pid: int, sig: int) -> None:
 def _shard_rate(stage: Optional[str]) -> Optional[float]:
     """Units per second from the spread of shard mtimes already on disk.
 
-    This is what lets a watcher that just attached show a real ETA instead of
-    waiting to observe a completion itself.
+    So a watcher that has just started can show an ETA at once, without waiting
+    to see a unit finish.
     """
     if stage is None:
         return None

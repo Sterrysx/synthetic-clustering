@@ -1,15 +1,23 @@
-"""Per-scenario checkpointing, so a killed analysis stage resumes instead of restarting.
+"""Checkpoint store, so a killed analysis stage resumes instead of restarting.
 
-Both analysis stages are embarrassingly parallel over the 144 design scenarios.
-Each scenario's rows are written to their own parquet under a `.partial_<stage>`
-directory as soon as that scenario finishes. A restart reads whatever is already
-there and computes only the missing scenarios; the final result is the
-concatenation.
+Usage:
+    from synthclust.checkpoint import ScenarioStore, scenario_tag
+    store = ScenarioStore(RESULTS_DIR, "clustering")
+    if not store.has(tag): store.save(tag, rows)
+    df = store.load_all(); store.discard()
 
-Writes are atomic (temp + os.replace), so killing the process mid-write cannot
-leave a partial file that a later run would mistake for a finished scenario.
+Reads and writes parquet shards in <results>/.partial_<stage>/, one per unit.
 
-The partial directory is removed once the merged output is written, so a
+The analysis stages are parallel over independent units. A unit is one design
+scenario (run_clustering, 144 units) or one (scenario, replicate)
+(recompute_metrics and later stages, 720 units). Each unit's rows go to their own
+parquet file as soon as the unit finishes. A restart reads what is already there
+and computes only the missing units. The final result is the concatenation.
+
+Writes are atomic (temp file + os.replace). A kill during a write cannot leave
+a partial file that a later run would take for a finished unit.
+
+The stage removes the shard directory once the merged output is written, so a
 successful run leaves no clutter.
 """
 import os
@@ -22,12 +30,11 @@ import pandas as pd
 def _num(v) -> str:
     """Canonical string for a numeric key component.
 
-    The two key-construction paths in run_clustering reach here with values of
-    different provenance: parsed from a filename via float() when building tasks,
-    and read back off a DataFrame (numpy dtypes) when a shard is reloaded. Without
-    canonicalisation, sep=2 and sep=2.0 would produce "sep2" and "sep2.0" -- two
-    shards for one scenario, and a resume that never matches. Integral values are
-    rendered without a decimal point; others keep minimal repr.
+    A key can be built from values of different types: int or float, Python or
+    numpy (for example values parsed from a filename, or read from a DataFrame).
+    Without this, sep=2 and sep=2.0 would give "sep2" and "sep2.0": two shards
+    for one scenario, and a resume that never matches. Whole numbers have no
+    decimal point; other values use the shortest repr.
     """
     f = float(v)
     return str(int(f)) if f.is_integer() else repr(f)
@@ -44,7 +51,7 @@ def scenario_tag(p, k, rho, sep, dist) -> str:
 
 
 class ScenarioStore:
-    """Directory of per-scenario parquet shards."""
+    """Directory of parquet shards, one per unit of one stage."""
 
     def __init__(self, results_dir, stage: str):
         self.dir = Path(results_dir) / f".partial_{stage}"
@@ -57,12 +64,12 @@ class ScenarioStore:
         return self.path(tag).exists()
 
     def save(self, tag: str, rows) -> None:
-        """Write one scenario's rows atomically.
+        """Write one unit's rows atomically.
 
-        Refuses to record an EMPTY result. An empty row list means the inputs
-        were missing (e.g. synthesis had not produced that scenario's SD files
-        yet), not that the scenario is finished -- checkpointing it would make a
-        restart skip it forever and silently drop it from the merged output.
+        Refuses an empty row list. An empty result means the inputs were missing
+        (for example, synthesis had not yet written that unit's SD files), not
+        that the unit is finished. Saving it would make every restart skip the
+        unit and drop it from the merged output without warning.
         """
         if len(rows) == 0:
             raise ValueError(
@@ -95,5 +102,5 @@ class ScenarioStore:
         return n
 
     def discard(self) -> None:
-        """Remove the shard directory after a successful merge."""
+        """Remove the shard directory. Call it only after a complete merge."""
         shutil.rmtree(self.dir, ignore_errors=True)

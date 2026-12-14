@@ -1,15 +1,30 @@
 #!/usr/bin/env python3
-# ==============================================================================
-# SCRIPT:  03_run_clustering.py
-# PURPOSE: Evaluate clustering quality: Original Data vs Synthetic Data.
-#          Parallel across 18 cores via multiprocessing.Pool.
-#          Each worker streams its own SD file — low per-process memory.
-#          Live per-core dashboard updates every 250 ms via monitor thread.
-#          Thread pinning: 1 BLAS thread per worker to avoid oversubscription.
-# ==============================================================================
+"""Clustering stage: k-hat recovery and cluster quality, original vs synthetic data.
+
+For each synthetic file and replicate, picks k by silhouette over
+2..min(k_true + 3, 8) with k-means and Ward. It also compares silhouette and mean
+intra-cluster distance at k_true between original and synthetic data.
+No later stage reads its output; it is kept because the paper reports its run
+time (Supplementary Table S9, via scripts/checks_v5/time_sample.py and
+scripts/time_clustering.py).
+
+Usage:
+    uv run run-clustering              # resume from checkpoints
+    uv run run-clustering --restart    # discard checkpoints and start over
+
+Reads:  config.json, data/original/OD_*.parquet, data/synthetic/SD_*.parquet
+        (folders follow SYNTHCLUST_DATA and SYNTHCLUST_ARM; see paths.py).
+Writes: results/clustering_results.parquet and results/clustering_results.csv.
+        Checkpoints go to results/.partial_clustering/, one shard per scenario,
+        and are removed once every scenario is merged.
+
+Runs WORKERS processes (paths.py, SYNTHCLUST_WORKERS). Each worker reads one SD
+file at a time, so memory per process stays low. BLAS uses one thread per
+worker. A monitor thread redraws a per-core dashboard every 250 ms.
+"""
 
 import os
-# ── CRITICAL: pin BLAS/OpenMP to 1 thread BEFORE importing numpy/sklearn ─────
+# ── Pin BLAS/OpenMP to 1 thread before numpy/sklearn are imported ─────────────
 os.environ["OMP_NUM_THREADS"]       = "1"
 os.environ["OPENBLAS_NUM_THREADS"]  = "1"
 os.environ["MKL_NUM_THREADS"]       = "1"
@@ -159,12 +174,11 @@ def _render_dashboard(core_state, tasks_done, total_tasks, total_evals, t0):
 #  PARALLEL WORKER
 # ══════════════════════════════════════════════════════════════════════════════
 def _process_one_sd(args):
-    """
-    Each worker: read one OD + one SD parquet, run clustering per rep,
-    push heartbeat messages to queue.
+    """Process one SD file: read it and its OD file, cluster each replicate.
 
-    Thread-pinning env vars are inherited from the parent process (set at
-    module top), so sklearn/BLAS uses exactly 1 thread per worker.
+    Sends progress messages and, at the end, the result rows to the queue.
+    The thread-pinning variables set at the top of this module are inherited
+    from the parent, so sklearn/BLAS uses 1 thread per worker.
     """
     # local imports — safe across fork
     from synthclust.clustering_utils import detect_optimal_k, calculate_quality_metrics
@@ -186,7 +200,7 @@ def _process_one_sd(args):
     syn_idx = task["syn_idx"]
     x_cols  = [f"X{i}" for i in range(1, p_val + 1)]
 
-    # k search range: no need to search beyond k_truth + 2, capped at 8
+    # k search range: 2..min(k_truth + 3, 8)
     k_max   = min(k_truth + 3, 8)
 
     try:
@@ -357,8 +371,8 @@ def main():
     core_state = defaultdict(lambda: {"status": "idle", "file": "",
                                       "rep": 0, "total_reps": 0})
 
-    # Use single-element lists so the monitor thread can mutate them
-    # (nonlocal doesn't work inside an if-__main__ block)
+    # Single-element lists, so the monitor thread can update these counters
+    # without a nonlocal statement.
     tasks_done  = [0]
     total_evals = [0]
     all_results = []
@@ -408,11 +422,11 @@ def main():
                 elif mtype == "finish":
                     tasks_done[0]  += 1
                     total_evals[0] += len(msg["rows"])
-                    # Bucket by scenario, and checkpoint a scenario the moment
-                    # its last SD file lands. A kill then costs only the
-                    # scenarios still in flight, not the whole stage.
-                    # `remaining` counts TASKS (SD files) per scenario, so it is
-                    # decremented once per finish message, not once per row.
+                    # Group rows by scenario. Checkpoint a scenario as soon as
+                    # its last SD file is done, so a kill loses only the
+                    # scenarios still in progress.
+                    # `remaining` counts tasks (SD files) per scenario, so it
+                    # goes down once per finish message, not once per row.
                     if msg["rows"]:
                         r0 = msg["rows"][0]
                         tag = scenario_tag(r0["p"], r0["k"], r0["rho"],
@@ -432,10 +446,10 @@ def main():
                     errors.append(msg["msg"])
                     core_state[pid]["status"] = "done"
                     tasks_done[0] += 1
-                    # A failed task still consumed a slot in its scenario. The
-                    # tag is recovered from the filename, since no rows came
-                    # back. Without this the scenario never reaches zero and is
-                    # never checkpointed.
+                    # A failed task still counts toward its scenario. No rows
+                    # came back, so the tag is found from the filename.
+                    # Without this the scenario never reaches zero and is never
+                    # checkpointed.
                     tag = err_tags.get(msg["msg"].split(":")[0])
                     if tag is not None:
                         remaining[tag] -= 1
@@ -473,8 +487,9 @@ def main():
                 f"({total_evals[0] / max(elapsed, 1e-9):,.0f} evals/sec)")
 
     # ── Save ──────────────────────────────────────────────────────────────────
-    # Flush any scenario left incomplete (only happens if tasks errored), then
-    # merge every shard -- including those written by earlier interrupted runs.
+    # Flush any scenario still pending. This happens when one of its tasks
+    # returned no rows, so its count never reached zero. Then merge every
+    # shard, including those written by earlier interrupted runs.
     for tag, rows in list(pending.items()):
         if rows:
             store.save(tag, rows)
@@ -500,9 +515,9 @@ def main():
     log_success(f"Saved \u2192 {parquet_path}  ({os.path.getsize(parquet_path)/1e6:.1f} MB)")
     log_success(f"Saved \u2192 {csv_path}  ({os.path.getsize(csv_path)/1e6:.1f} MB)")
 
-    # Only drop the shards once every scenario is represented. If tasks errored, the
-    # merge above is partial, and discarding would delete the completed scenarios
-    # too -- forcing a full recompute of a stage that is hours long.
+    # Drop the shards only when every scenario has one. Otherwise the merge above
+    # is partial, and discarding would also delete the finished scenarios. The
+    # stage takes hours, so that would force a long rerun.
     if store.count() >= len(scen_tags):
         store.discard()
     else:

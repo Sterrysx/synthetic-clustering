@@ -1,38 +1,42 @@
-"""Recompute k-hat recovery and Hungarian-aligned fidelity metrics on the FULL design.
+"""Recompute k-hat and Hungarian-aligned fidelity metrics on the full design.
 
-The saved clustering_results.parquet stores only the binary success flags plus
-silhouette / intra-distance columns: it has no MCD, MVD, Gini or k-hat column.
-This script recomputes those from the raw original and synthetic parquet files.
+Usage:
+    uv run recompute-metrics               # resume from checkpoints
+    uv run recompute-metrics --restart     # discard checkpoints and start over
+    uv run recompute-metrics --workers 8
 
-Differences from the earlier recompute.py:
-  * ALL m synthetic draws per replicate, not a subsample of 16
-    -> 144 scenarios x 5 replicates x m draws aligned pairs (720,000 at m = 1000),
-       matching the evaluation count of the original study exactly.
+Reads:  config.json, data/original/OD_*.parquet, data/synthetic/SD_cart_*.parquet
+        (folders follow SYNTHCLUST_DATA and SYNTHCLUST_ARM; see paths.py).
+Writes: results/khat_fidelity_full.parquet, one row per (scenario, replicate, draw).
+        Checkpoints go to results/.partial_metrics/ and are removed after a full
+        merge. An incomplete run writes khat_fidelity_full.partial.parquet instead.
 
-The unit of work, and so of checkpointing, is one (scenario, replicate): 720 units
-rather than 144 whole scenarios. That costs nothing -- the original-data partition is
-already reused per replicate, not per scenario -- and it cuts what a kill can destroy
-from ~43 min of compute to ~9 min, which is the difference between resuming and
-starting over.
-  * The silhouette scan is stored per candidate k, so BOTH k_max conventions
-    are derived from one pass:
-       khat_*_full   argmax over k in 2..8              (symmetric search)
-       khat_*_capped argmax over k in 2..min(k_true+3,8) (the original pipeline's rule)
-  * The original-data partition is computed ONCE per (replicate, algorithm)
-    and reused across all draws of that replicate (1000 in the main run,
-    100 in the m = 100 run), instead of being refitted per draw.
+clustering_results.parquet has no MCD, MVD, Gini or k-hat column. This script
+computes them from the raw original and synthetic files.
 
-Scaling convention: the StandardScaler is fit on the original data and applied
-unchanged to the synthetic data, so MCD and MVD are expressed in a single
-coordinate system. This is load-bearing: without standardisation MVD tracks
-absolute cluster spread, which grows with the separation parameter by
-construction, so it appears to rise with separation.
+The unit of work, and of checkpointing, is one (scenario, replicate):
+144 x 5 = 720 units. Each unit uses all m synthetic draws, so the full run
+aligns 144 x 5 x m pairs (720,000 at m = 1000). A unit is saved as soon as it
+finishes, so a kill loses only the units in flight.
 
-Note that the ORIGINAL pipeline scales each dataset independently
-(clustering_utils.py calls StandardScaler().fit_transform on every array), so
-this script deliberately differs from it. The silhouette columns are unaffected
--- per-feature standardisation leaves silhouette essentially invariant -- but
-MCD and MVD are not, since they are distances in the scaled space.
+Inside a unit:
+  * The original-data partition is fitted once per algorithm and reused for
+    every draw of that replicate.
+  * The silhouette scan is kept per candidate k, so one pass gives both k-hat
+    conventions:
+       khat_*_full    argmax over k in 2..8                (fixed range, main text)
+       khat_*_capped  argmax over k in 2..min(k_true+3, 8) (capped range, as in run_clustering)
+
+Scaling: the StandardScaler is fit on the original data and applied unchanged
+to the synthetic data. MCD and MVD are then measured in one coordinate system.
+This matters. Without standardisation, MVD follows absolute cluster spread.
+That spread grows with the separation parameter by construction, so MVD would
+seem to rise with separation.
+
+clustering_utils.py differs on purpose: it scales each dataset on its own
+(StandardScaler().fit_transform on every array). Per-feature scaling leaves
+silhouette almost unchanged, so the silhouette columns agree. MCD and MVD do
+not, because they are distances in the scaled space.
 """
 import os
 for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
@@ -50,10 +54,11 @@ from scipy.optimize import linear_sum_assignment
 
 from synthclust.paths import (ORIGINAL_DIR, SYNTHETIC_DIR, FIDELITY_RESULTS,
                               RESULTS_DIR, CONFIG, WORKERS, require)
-# NOTE: this module defines its own scenario_tag() below (it doubles as the OD
-# filename stem), so only the store is imported here. Importing checkpoint's
-# scenario_tag as well would be shadowed by the local definition and the two
-# spell rho differently ("0" vs "0.0") -- a silent resume failure.
+# This module defines its own scenario_tag() below. It is also the OD filename
+# stem. So only the store is imported from checkpoint. checkpoint.scenario_tag
+# has a different format (no "N1000_" prefix), and an import of it would be
+# shadowed by the local one. Mixing the two would make resume miss every saved
+# unit without any error.
 from synthclust.checkpoint import ScenarioStore
 OD = str(ORIGINAL_DIR)
 SD = str(SYNTHETIC_DIR)
@@ -136,8 +141,9 @@ def scenario_tag(p, k, rho, sep, dist):
 def unit_tag(p, k, rho, sep, dist, rep) -> str:
     """Shard key for one (scenario, replicate) unit.
 
-    Built on the local scenario_tag -- which doubles as the OD filename stem -- so
-    that save and lookup cannot drift apart (see tests/test_checkpoint.py).
+    Built on the local scenario_tag, which is also the OD filename stem. Save and
+    lookup both use this function, so they cannot drift apart (see
+    tests/test_checkpoint.py).
     """
     return f"{scenario_tag(p, k, rho, sep, dist)}_rep{rep}"
 
@@ -192,14 +198,13 @@ def run_unit(args, draws=None):
 
 
 def drop_legacy_shards(store) -> int:
-    """Delete shards that predate the per-replicate split. Returns how many.
+    """Delete shards keyed by scenario only (no _rep suffix). Returns how many.
 
-    Those hold a whole scenario and are keyed with no _rep suffix, so they satisfy
-    no unit lookup and are not skipped by the merge: load_all() would concatenate
-    them on top of the recomputed units and double those rows. Called at startup AND
-    immediately before merging, because a concurrent process still running the old
-    code can drop one in at any point in between -- which is exactly what a detached
-    worker pool from an earlier run does.
+    Such a shard holds a whole scenario. It matches no unit lookup, but load_all()
+    would still add its rows on top of the unit shards and double them. Called at
+    startup and again just before the merge, because another process running
+    scenario-level code (for example a detached worker pool) can write one at any
+    time in between.
     """
     legacy = [p for p in store.dir.glob("*.parquet") if "_rep" not in p.stem]
     for p in legacy:
@@ -210,14 +215,14 @@ def drop_legacy_shards(store) -> int:
 def _run_and_store(g):
     """Compute one (scenario, replicate) unit and checkpoint it immediately.
 
-    Called in a worker process, so the shard is on disk the moment the unit
-    finishes -- not held until the whole stage completes.
+    Runs in a worker process, so the shard is on disk as soon as the unit
+    finishes, not when the whole stage ends.
     """
     store = ScenarioStore(RESULTS_DIR, "metrics")
     tag = unit_tag(*g)
     rows = run_unit(g)
     if len(rows) < N_SYN:
-        # Synthetic draws missing -- do NOT checkpoint, so a later run retries it.
+        # Some synthetic draws are missing. Do not checkpoint, so a later run retries it.
         return tag, 0
     store.save(tag, rows)
     return tag, len(rows)
@@ -226,7 +231,7 @@ def _run_and_store(g):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--restart", action="store_true",
-                    help="discard checkpoints and recompute every scenario")
+                    help="discard checkpoints and recompute every unit")
     ap.add_argument("--workers", type=int,
                     default=WORKERS,
                     help="worker processes (default: cores - 2, or "
@@ -288,12 +293,12 @@ def main():
     if len(df) == 0:
         raise SystemExit("no rows produced -- has synthesis finished?")
 
-    # An incomplete run must NOT write FIDELITY_RESULTS, and must NOT discard its
-    # shards. make guards this stage on an mtime comparison against
-    # clustering_results.parquet, so a partial file written here would be newer,
-    # `make all` would skip the stage, and the manuscript would be built from
-    # partial data -- silently. Discarding the shards on top of that would also
-    # throw away the completed units, making "rerun to finish" impossible.
+    # An incomplete run must not write FIDELITY_RESULTS and must not discard its
+    # shards. make rebuilds FIDELITY_RESULTS only when it is older than
+    # clustering_results.parquet. A partial file written here would look up to
+    # date, so `make all` would skip this stage and build the manuscript from
+    # partial data, with no error. Discarding the shards would also throw away
+    # the finished units, so a rerun could not finish the job.
     if store.count() < len(grid):
         partial = FIDELITY_RESULTS.with_suffix(".partial.parquet")
         df.to_parquet(str(partial))

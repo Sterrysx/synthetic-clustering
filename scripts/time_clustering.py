@@ -1,15 +1,21 @@
-"""Measure the wall time of the clustering stage.
+"""Measure the wall time of the clustering stage, without its dashboard.
 
-Why this exists: `run-clustering` prints its own elapsed time, but its live
-dashboard needs an `mp.Manager()` socket, which is not permitted in every
-execution environment. This harness runs the SAME per-file computation over the
-SAME task list with the SAME worker count, dropping only the progress dashboard,
-so the reported wall time is comparable to a production run.
+Usage:
+    uv run python scripts/time_clustering.py
 
-It measures; it does not write results. `results/clustering_results.parquet` is
-untouched. Use `run-clustering` to regenerate results.
+Reads:  data/original/*.parquet and data/synthetic/SD_cart_*.parquet
+        (folders follow SYNTHCLUST_DATA and SYNTHCLUST_ARM; see paths.py).
+Writes: nothing; it prints progress and the total time.
+scripts/checks_v5/time_sample.py imports time_one() to time a random sample
+(Supplementary Table S9).
 
-    python scripts/time_clustering.py
+`run-clustering` prints its own elapsed time, but its live dashboard needs an
+`mp.Manager()` socket, which some execution environments do not allow. This
+script runs the clustering calls of `run_clustering._process_one_sd` over the
+same files with the same worker count, without the dashboard, the queue
+messages or the checkpoints. It also standardises each array once before those
+calls, which standardise again; that adds a little time.
+Use `run-clustering` to produce results.
 """
 import glob
 import os
@@ -32,9 +38,10 @@ _OD = {os.path.basename(f): f for f in glob.glob(str(ORIGINAL_DIR / "*.parquet")
 
 
 def time_one(fp):
-    """Run one SD file's computation, mirroring `_process_one_sd`.
+    """Run the clustering calls of `_process_one_sd` on one SD file.
 
-    Returns the number of (replicate) evaluations performed.
+    Returns the number of replicates evaluated (0 if the filename does not
+    match or its OD file is missing).
     """
     import pandas as pd
     from sklearn.preprocessing import StandardScaler
