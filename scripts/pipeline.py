@@ -180,13 +180,10 @@ PHASES = [
 
 
 # ── ETA ──────────────────────────────────────────────────────────────────────
-# Ported from markov-tfg services/serving/main.py:85-93,846-893. Deliberately not
-# Rich's TimeRemainingColumn: the estimate comes from the global average, which is
-# what holds up over a stage whose units are minutes long.
-#
-# One difference from the source, forced by resume: `completed` starts at whatever
-# was already on disk while `elapsed` starts at zero, so the average must be taken
-# over units finished THIS run. That baseline rides along as a task field.
+# Not Rich's TimeRemainingColumn: the estimate comes from the global average, which
+# is what holds up over a stage whose units are minutes long. On resume `completed`
+# starts at whatever was already on disk while `elapsed` starts at zero, so the
+# average is taken over units finished THIS run; that baseline is a task field.
 
 def fmt_duration(seconds: float) -> str:
     total = max(0, int(round(seconds)))
