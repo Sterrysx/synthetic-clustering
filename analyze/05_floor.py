@@ -1,0 +1,120 @@
+"""Purpose: Measure the bootstrap floor and scale-free synthetic fidelity.
+Usage: .venv/bin/python -m analyze.05_floor {boot,relative,selftest} [--workers N]
+Reads: Original OD and synthetic SD_cart files, khat_fidelity_full.parquet for selftest.
+Writes: results/bootstrap_null.parquet or results/relative_metrics.parquet.
+        The selftest only reads files.
+
+Both algorithms use the same resample of the scaled original. The pooled
+within-group standard deviation s_w uses the planted groups. MCD_sd divides
+centroid distance by s_w. MVD_pc divides variance distance by dimension p.
+"""
+from functools import partial
+
+from .metrics import (ALGOS, KMAX, argmax_upto, compare_ext, load_original,
+                      load_synthetic, reference, sil_scan)
+from .checkpoint import ScenarioStore, merge, run_stage, stage_parser
+from .design import (FIDELITY_RESULTS, KEYS, N_SYN, RESULTS_DIR, bootstrap_indices,
+                     unit_list, unit_tag)
+
+import numpy as np
+import pandas as pd
+
+
+def boot_unit(u, B, bs=None):
+    """Rows of one unit for resamples bs (default 0..B-1)."""
+    s, p, k, rho, sep, dist, rep = u
+    _, _, _, Xr, s_w = load_original(*u[1:])
+    N = Xr.shape[0]
+    cap = min(k + 3, KMAX)
+    refs, kr = {}, {}
+    for a in ALGOS:
+        scan = sil_scan(Xr, a)
+        kr[a] = (argmax_upto(scan, KMAX), argmax_upto(scan, cap))
+        refs[a] = reference(Xr, k, a)
+    rows = []
+    for b in (range(B) if bs is None else bs):
+        idx = bootstrap_indices(s, rep, b, N)
+        Xb = Xr[idx]
+        n_unique = int(np.unique(idx).size)
+        for a in ALGOS:
+            scan = sil_scan(Xb, a)
+            mcd, mvd, dg, rvd, silr, sils = compare_ext(refs[a], Xb, k, a)
+            rows.append(dict(p=p, k=k, rho=rho, sep=sep, distribution=dist, rep=rep,
+                             scen_idx=s, b=b, algo=a, n_unique=n_unique,
+                             khat_real_full=kr[a][0], khat_real_capped=kr[a][1],
+                             khat_boot_full=argmax_upto(scan, KMAX),
+                             khat_boot_capped=argmax_upto(scan, cap),
+                             mcd=mcd, mvd=mvd, dgini=dg, rvd=rvd,
+                             mvd_pc=mvd / p, mcd_sd=mcd / s_w, s_w=s_w,
+                             sil_real=silr, sil_boot=sils))
+    return rows
+
+
+def rel_unit(u, draws):
+    """Rows of one unit for the synthetic draws in `draws` (an iterable of indices)."""
+    _, p, k, rho, sep, dist, rep = u
+    tag, feats, sc, Xr, s_w = load_original(p, k, rho, sep, dist, rep)
+    refs = {a: reference(Xr, k, a) for a in ALGOS}
+    rows = []
+    for m in draws:
+        Xs = load_synthetic(tag, feats, sc, rep, m)
+        rec = dict(p=p, k=k, rho=rho, sep=sep, distribution=dist, rep=rep, syn_idx=m, s_w=s_w)
+        for a in ALGOS:
+            mcd, mvd, dg, rvd, _, _ = compare_ext(refs[a], Xs, k, a, with_sil=False)
+            rec.update({f"mcd_{a}": mcd, f"mvd_{a}": mvd, f"dgini_{a}": dg,
+                        f"rvd_{a}": rvd, f"mvd_pc_{a}": mvd / p, f"mcd_sd_{a}": mcd / s_w})
+        rows.append(rec)
+    return rows
+
+
+def _save(store, u, compute):
+    store.save(unit_tag(*u[1:]), compute(u))
+
+
+def selftest():
+    """Compare aligned metrics and both silhouettes with the stored first draw."""
+    d = pd.read_parquet(FIDELITY_RESULTS)
+    units = unit_list()
+    for i in (0, 357, 719):
+        u = units[i]
+        _, p, k, rho, sep, dist, rep = u
+        tag, feats, sc, Xr, _ = load_original(*u[1:])
+        Xs = load_synthetic(tag, feats, sc, rep, 1)
+        row = d[(d.p == p) & (d.k == k) & (d.rho == rho) & (d.sep == sep)
+                & (d.distribution == dist) & (d.rep == rep) & (d.syn_idx == 1)].iloc[0]
+        for a in ALGOS:
+            mcd, mvd, dg, _, silr, sils = compare_ext(reference(Xr, k, a), Xs, k, a)
+            fields = ("mcd", "mvd", "dgini", "sil_real", "sil_syn")
+            assert [mcd, mvd, dg, silr, sils] == [row[f"{f}_{a}"] for f in fields], (u, a)
+        print("selftest ok", unit_tag(*u[1:]), flush=True)
+
+
+def main():
+    # 1. Select the calculation and expected rows per unit.
+    parser = stage_parser(__doc__)
+    parser.add_argument("stage", choices=["boot", "relative", "selftest"])
+    parser.add_argument("--B", type=int, default=30, help="resamples per dataset")
+    parser.add_argument("--draws", type=int, default=N_SYN, help="synthetic draws per dataset")
+    args = parser.parse_args()
+    if args.stage == "selftest":
+        return selftest()
+    if args.stage == "boot":
+        name = "bootstrap_null"
+        compute = partial(boot_unit, B=args.B)
+        count = args.B * len(ALGOS)
+        order = ["scen_idx", "rep", "b", "algo"]
+    else:
+        name = "relative_metrics"
+        compute = partial(rel_unit, draws=range(1, args.draws + 1))
+        count = args.draws
+        order = KEYS + ["syn_idx"]
+
+    # 2. Resume the selected stage and merge complete units.
+    store = ScenarioStore(RESULTS_DIR, name)
+    units = run_stage(args, partial(_save, compute=compute), store)
+    if units:
+        merge(units, (store, RESULTS_DIR / f"{name}.parquet", count, order))
+
+
+if __name__ == "__main__":
+    main()
