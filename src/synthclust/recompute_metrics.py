@@ -78,7 +78,7 @@ def sil_scan(X, algo):
     for k in range(KMIN, KMAX + 1):
         try:
             out[k] = float(silhouette_score(X, fit(X, k, algo)))
-        except Exception:
+        except ValueError:           # fewer than 2 distinct labels: no silhouette
             out[k] = -np.inf
     return out
 
@@ -147,15 +147,12 @@ def run_unit(args, draws=None):
     p, k, rho, sep, dist, rep = args
     tag = scenario_tag(p, k, rho, sep, dist)
     od_path = os.path.join(OD, f"OD_{tag}.parquet")
-    if not os.path.exists(od_path):
-        return []
-    od = pd.read_parquet(od_path)
+    od = pd.read_parquet(od_path)    # raises when the original data is missing
     feats = [c for c in od.columns if c.startswith("X")]
     cap = min(k + 3, KMAX)
 
     Rr = od[od["rep"] == rep]
-    if Rr.empty:
-        return []
+    assert not Rr.empty, f"replicate {rep} missing from {od_path}"
     sc = StandardScaler().fit(Rr[feats].values)
     Xr = sc.transform(Rr[feats].values)
 
@@ -219,8 +216,8 @@ def _run_and_store(g):
     store = ScenarioStore(RESULTS_DIR, "metrics")
     tag = unit_tag(*g)
     rows = run_unit(g)
-    if not rows:
-        # Inputs missing -- do NOT checkpoint, so a later run retries it.
+    if len(rows) < N_SYN:
+        # Synthetic draws missing -- do NOT checkpoint, so a later run retries it.
         return tag, 0
     store.save(tag, rows)
     return tag, len(rows)
@@ -277,8 +274,8 @@ def main():
                           f"eta={el/i*(len(todo)-i):.0f}s", flush=True)
 
     if empty:
-        print(f"\nWARNING: {len(empty)} unit(s) produced no rows -- their "
-              f"synthetic data is missing. Not checkpointed; rerun after "
+        print(f"\nWARNING: {len(empty)} unit(s) lack some synthetic draws -- "
+              f"their synthetic data is missing. Not checkpointed; rerun after "
               f"synthesis completes. First few: {empty[:3]}", flush=True)
 
     n = drop_legacy_shards(store)
@@ -306,6 +303,7 @@ def main():
             f"for inspection; {FIDELITY_RESULTS.name} left untouched and "
             f"{len(grid) - store.count()} unit(s) kept on disk. Rerun to finish.")
 
+    assert len(df) == len(grid) * N_SYN, (len(df), len(grid) * N_SYN)
     df.to_parquet(str(FIDELITY_RESULTS))
     store.discard()
     print("DONE", df.shape, f"{time.time()-t0:.0f}s")

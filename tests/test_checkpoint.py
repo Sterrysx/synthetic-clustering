@@ -11,9 +11,9 @@ These lock in the two bugs that broke resume during development:
    `save()` used had to be the one `has()` used, or resume silently found nothing.
    Each stage must save and look up with a single function.
 
-2. EMPTY SHARDS. `run_unit` returns [] when its input data is missing. Once
+2. EMPTY SHARDS. A unit whose synthetic data is missing yields no rows. Once
    recorded as a completed shard, that scenario is skipped forever and vanishes
-   from the merged output.
+   from the merged output, so `save()` refuses an empty row list.
 """
 import re
 import tempfile
