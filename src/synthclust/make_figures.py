@@ -57,7 +57,7 @@ def style():
 
 
 def save(fig, stem):
-    fig.savefig(f"{OUT}/{stem}.pdf", bbox_inches="tight")
+    fig.savefig(f"{OUT}/{stem}.pdf", bbox_inches="tight", metadata={"CreationDate": None})
     fig.savefig(f"{OUT}/{stem}.png", dpi=400, bbox_inches="tight")
     check_fonts(fig, stem)
     plt.close(fig)

@@ -58,7 +58,7 @@ h = [Patch(fc=c, ec=c, label=l) for _, c, l in ALGOS] + \
 fig.legend(handles=h, loc="lower center", ncol=4, frameon=False, bbox_to_anchor=(0.5, -0.01),
            handlelength=1.0, columnspacing=0.9)
 fig.subplots_adjust(bottom=0.34)
-fig.savefig(os.path.join(OUT, "fig_diabetes.pdf"), bbox_inches="tight")
+fig.savefig(os.path.join(OUT, "fig_diabetes.pdf"), bbox_inches="tight", metadata={"CreationDate": None})
 fig.savefig(os.path.join(OUT, "fig_diabetes.png"), dpi=400, bbox_inches="tight")
 check_fonts(fig, "fig_diabetes")
 r = fig.canvas.get_renderer()

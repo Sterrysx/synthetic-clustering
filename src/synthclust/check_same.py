@@ -77,6 +77,7 @@ def rebuild_commands(workers: int) -> list[list[str]]:
                    "--synth", f"diabetes_synthetic_{o}.csv", "--tag", f"_{o}"] for o in ORDERS]
     cmds += [PY + [f"{CASE}/{s}"] for s in
              ("diabetes_table.py", "diabetes_orders_table.py", "diabetes_figure.py")]
+    cmds.append(PY + ["scripts/checks_v5/n50_table.py"])
     return cmds
 
 
