@@ -112,7 +112,6 @@ def extra_numbers():
     # RR and AG (both ranges, as in Table 2) and of the overall and marginal
     # geometric metrics (MCD, MVD, Delta G)
     b = pd.read_parquet(RESULTS_DIR / "khat_fidelity_full_m100.parquet")
-    cols = []
     for dd in (d, b):
         for rng in ("full", "capped"):
             for a in ("km", "hc"):

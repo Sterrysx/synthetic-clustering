@@ -305,7 +305,8 @@ def main():
         raise SystemExit(
             f"\nINCOMPLETE: {store.count()}/{len(grid)} units. Wrote {partial.name} "
             f"for inspection; {FIDELITY_RESULTS.name} left untouched and "
-            f"{len(grid) - store.count()} unit(s) kept on disk. Rerun to finish.")
+            f"{len(grid) - store.count()} unit(s) still to run; finished units kept on disk. "
+            f"Rerun to finish.")
 
     assert len(df) == len(grid) * N_SYN, (len(df), len(grid) * N_SYN)
     df.to_parquet(str(FIDELITY_RESULTS))

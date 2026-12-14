@@ -307,7 +307,7 @@ k x sep (Fig. 3):
 | k=4,sep=6 | 0.726 | 0.706 | 0.887 | 0.829 |
 | k=4,sep=10 | 0.953 | 0.948 | 0.984 | 0.980 |
 
-distribution x sep (Fig. 6):
+distribution x sep (Fig. 5):
 
 | cell | RR km | RR Ward | AG km | AG Ward |
 |---|---|---|---|---|

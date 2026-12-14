@@ -440,8 +440,8 @@ def summarize(args):
     assert len(d) == 720_000, d.shape
     full = {"_description": (
         "Item 5: count numbers regenerated from results/khat_fidelity_full.parquet. "
-        "'full' = candidate range 2..8 (primary); 'capped' = 2..min(k+3,8) (as in v4, "
-        "for cross-checking). rr_* = share k-hat_S == planted k; ag_* = share "
+        "'full' = candidate range 2..8 (primary); 'capped' = 2..min(k+3,8) (supplementary "
+        "sensitivity range). rr_* = share k-hat_S == planted k; ag_* = share "
         "k-hat_S == k-hat_R; orig_* = share of original datasets with k-hat_R == k. "
         "Marginal means are over the 720 dataset-level proportions (equivalently over "
         "evaluations: every dataset has 1000 draws). Wilcoxon: scipy.stats.wilcoxon "
@@ -460,10 +460,11 @@ def summarize(args):
     first = d.groupby(KEYS).first().reset_index()
     chk = bo.merge(first[KEYS + [f"khat_real_{a}_{r}" for a in ALGOS for r in RANGES]],
                    on=KEYS)
+    B = int(bo.b.nunique())
     mism = {f"{a}_{r}": int((chk[chk.algo == a][f"khat_real_{r}"]
-                             != chk[chk.algo == a][f"khat_real_{a}_{r}"]).sum() // args.B)
+                             != chk[chk.algo == a][f"khat_real_{a}_{r}"]).sum() // B)
             for a in ALGOS for r in RANGES}
-    S = {"B": int(bo.b.nunique()), "base_seed": BASE_SEED,
+    S = {"B": B, "base_seed": BASE_SEED,
          "khat_R_recomputed_vs_stored_mismatching_datasets": mism}
     item1 = {}
     for r in RANGES:
@@ -766,7 +767,7 @@ def tables_md():
         if r == "capped":
             continue
         for kk, lab in (("by_k_x_sep", "k x sep (Fig. 3)"),
-                        ("by_distribution_x_sep", "distribution x sep (Fig. 6)")):
+                        ("by_distribution_x_sep", "distribution x sep (Fig. 5)")):
             rows = [[lev] + [_f(v[c]) for c in cols] for lev, v in B5[kk].items()]
             s += f"{lab}:\n\n" + _tab(["cell", "RR km", "RR Ward", "AG km", "AG Ward"], rows)
         O = B5["original_recovery"]
