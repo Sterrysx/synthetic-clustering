@@ -60,6 +60,7 @@ preflight() {
   local T; T="$(mktemp -d)"
   mkdir -p "$T/repo" "$T/root/data"
   cp -r R "$T/repo/R"
+  mkdir -p "$T/repo/results" && cp results/scenario_index.csv "$T/repo/results/"   # seed-order check (R/common.R)
   "$PY" -c "import json, sys; c = json.load(open('config.json')); c['simulation']['m'] = 1
 json.dump(c, open(sys.argv[1], 'w'))" "$T/repo/config.json"
   ln -s "$DATA/original" "$T/root/data/original"
