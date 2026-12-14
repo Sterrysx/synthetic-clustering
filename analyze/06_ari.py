@@ -2,9 +2,8 @@
 Purpose: Partition agreement (ARI) between original and synthetic data, for every
          original dataset of the simulation, with its bootstrap null. No matching of
          original and synthetic records is needed.
-Usage:   PYTHONPATH=src python -m synthclust.ari_null run [--workers N] [--limit N]
-         PYTHONPATH=src python -m synthclust.ari_null summarize
-         PYTHONPATH=src python -m synthclust.ari_null table
+Usage:   .venv/bin/python -m analyze.06_ari [--workers N] [--limit N]
+         Summary: analyze.08_numbers. Table: analyze.09_tables.
 
 Definition (the transfer step of Dudoit & Fridlyand 2002 and Tibshirani & Walther 2005):
   L_R  = partition of the original dataset X_R by algorithm a at the planted k
