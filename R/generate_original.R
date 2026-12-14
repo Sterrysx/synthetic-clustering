@@ -267,8 +267,12 @@ worker_code <- c(
   "      }",
   "",
   "      combined <- do.call(rbind, rep_list)",
-  sprintf("      write_parquet(combined, out_path, compression = '%s', chunk_size = task$N)",
+  "      # Written under a temporary name and renamed: a killed run never leaves",
+  "      # a half-written file that a later run would take as finished.",
+  "      tmp_out <- paste0(out_path, '.tmp', Sys.getpid())",
+  sprintf("      write_parquet(combined, tmp_out, compression = '%s', chunk_size = task$N)",
           PARQUET_CODEC),
+  "      if (!file.rename(tmp_out, out_path)) stop('could not rename ', tmp_out)",
   "",
   "      results[[length(results) + 1L]] <- list(status = 'ok', file = task$scenario_key)",
   "      file.remove(claimed_task)",
@@ -296,7 +300,7 @@ for (i in seq_len(NUM_CORES)) {
   writeLines("STARTING", progress_files[i])
   if (file.exists(result_files[i])) file.remove(result_files[i])
 
-  system2("Rscript", args = c(worker_script, progress_files[i], result_files[i],
+  system2(file.path(R.home("bin"), "Rscript"), args = c(worker_script, progress_files[i], result_files[i],
                                todo_dir, doing_dir), wait = FALSE)
 }
 
@@ -381,3 +385,4 @@ if (length(warns) > 0L) cat("\n", paste(warns, collapse = "\n"), "\n", sep = "")
 elapsed_total <- proc.time()[[3]] - start_ts
 cat(sprintf("\n[DONE] %d scenario file(s) written, %d errors. Wall time: %.0fs\n",
             count, errors, elapsed_total))
+if (errors > 0L) quit(status = 1)

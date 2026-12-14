@@ -270,7 +270,7 @@ for (i in seq_len(NUM_CORES)) {
   writeLines("STARTING", progress_files[i])
   if (file.exists(result_files[i])) file.remove(result_files[i])
 
-  system2("Rscript", args = c(worker_script, progress_files[i], result_files[i],
+  system2(file.path(R.home("bin"), "Rscript"), args = c(worker_script, progress_files[i], result_files[i],
                                todo_dir, doing_dir), wait = FALSE)
 }
 
@@ -365,3 +365,4 @@ if (count == 0L && skipped > 0L) {
   cat("       To regenerate: move the directory aside first, e.g.\n")
   cat(sprintf("         mv %s %s_old\n", output_dir, output_dir))
 }
+if (errors > 0L) quit(status = 1)
