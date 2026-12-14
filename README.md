@@ -158,6 +158,4 @@ tests/                    tests of the checkpoint and resume code
   fits the scaler on the original data and applies it to the synthetic data,
   so MCD and MVD are distances in one coordinate system. Its docstring says
   why.
-- `manuscript/build.sh` and the `\pdfmapfile` line in `main.tex` work around a
-  broken font map on the machine the article was built on. On a normal TeX
-  installation, `latexmk -pdf main.tex` is enough.
+- `manuscript/build.sh` runs `latexmk -pdf` and exits non-zero when LaTeX fails.

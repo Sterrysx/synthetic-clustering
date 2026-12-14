@@ -20,9 +20,6 @@
 %  journal article template package (December 2024 version) on Springer's LaTeX
 %  author-support page.
 %
-%  \pdfmapfile below is a workaround for a broken font-map index on the build
-%  machine. On a normal TeX installation, delete that one line.
-%
 %  BUILD VARIANTS (see joc_prep/README.md; ./build_submission.sh does this)
 %  ---------------------------------------------------------------------
 %  Two switches, set before this file is read:
@@ -48,8 +45,6 @@
 \input{joc_prep/joc_bib}
 \providecommand\SetBlind{false}
 \input{joc_prep/blind}
-
-\pdfmapfile{=local.map}          %% build-machine workaround; delete elsewhere
 
 %%%% Standard Springer Nature preamble (from sn-article.tex)
 \usepackage{graphicx}%
