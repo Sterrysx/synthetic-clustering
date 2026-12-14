@@ -31,13 +31,14 @@ from collections import defaultdict
 import numpy as np
 import pandas as pd
 
+from synthclust.paths import WORKERS
+
 warnings.filterwarnings("ignore", category=FutureWarning)
 
 # Worker processes. Defaults to two below the detected core count, leaving room
 # for the OS and this process; override with SYNTHCLUST_WORKERS to match your
 # machine. See "Adapting the parallelism to your hardware" in the README.
-N_WORKERS = int(os.environ.get("SYNTHCLUST_WORKERS",
-                               max(1, (os.cpu_count() or 4) - 2)))
+N_WORKERS = WORKERS
 _DASH_LINES = N_WORKERS + 3
 
 # ── Terminal Colors ───────────────────────────────────────────────────────────

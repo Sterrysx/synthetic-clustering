@@ -49,7 +49,7 @@ from sklearn.metrics import silhouette_score
 from scipy.optimize import linear_sum_assignment
 
 from synthclust.paths import (ORIGINAL_DIR, SYNTHETIC_DIR, FIDELITY_RESULTS,
-                              RESULTS_DIR, CONFIG, require)
+                              RESULTS_DIR, CONFIG, WORKERS, require)
 # NOTE: this module defines its own scenario_tag() below (it doubles as the OD
 # filename stem), so only the store is imported here. Importing checkpoint's
 # scenario_tag as well would be shadowed by the local definition and the two
@@ -228,8 +228,7 @@ def main():
     ap.add_argument("--restart", action="store_true",
                     help="discard checkpoints and recompute every scenario")
     ap.add_argument("--workers", type=int,
-                    default=int(os.environ.get("SYNTHCLUST_WORKERS",
-                                               max(1, (os.cpu_count() or 4) - 2))),
+                    default=WORKERS,
                     help="worker processes (default: cores - 2, or "
                          "$SYNTHCLUST_WORKERS)")
     args = ap.parse_args()

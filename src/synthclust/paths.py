@@ -13,6 +13,8 @@ study: syn(..., proper = TRUE). "nonproper" is the same call with proper = FALSE
 R/generate_synthetic.R reads the same variable. Each arm has its own synthetic
 folder and its own results folder, so a stage can never resume from, merge or
 overwrite the files of the other arm.
+
+SYNTHCLUST_WORKERS sets the worker count of every stage (default: cores - 2).
 """
 import os
 from pathlib import Path
@@ -27,6 +29,7 @@ DATA_ROOT = Path(os.environ.get("SYNTHCLUST_DATA", REPO))
 ORIGINAL_DIR = DATA_ROOT / "data" / "original"
 FIGURES_DIR = REPO / "manuscript" / "figures"
 CONFIG = REPO / "config.json"
+WORKERS = int(os.environ.get("SYNTHCLUST_WORKERS", max(1, (os.cpu_count() or 4) - 2)))
 
 
 def synthetic_dir(arm: str) -> Path:

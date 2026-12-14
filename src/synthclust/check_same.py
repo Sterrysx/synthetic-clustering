@@ -51,7 +51,7 @@ from synthclust import ari_null as an
 from synthclust import bootstrap_null as bn
 from synthclust import recompute_metrics as rm
 from synthclust.arm_check import same_files
-from synthclust.paths import ARM, CONFIG, ORIGINAL_DIR, REPO, RESULTS_DIR, SYNTHETIC_DIR
+from synthclust.paths import ARM, CONFIG, ORIGINAL_DIR, REPO, RESULTS_DIR, SYNTHETIC_DIR, WORKERS
 
 UNITS = [bn.unit_list()[13 * i * len(rm.REPS) + i % len(rm.REPS)] for i in range(12)]
 DRAWS = (1, rm.N_SYN // 2, rm.N_SYN)
@@ -268,7 +268,7 @@ PARTS = {"rows": check_rows, "outputs": check_outputs, "original": check_origina
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("parts", nargs="*", help=f"any of {', '.join(PARTS)} (default: all)")
-    ap.add_argument("--workers", type=int, default=int(os.environ.get("SYNTHCLUST_WORKERS", 8)))
+    ap.add_argument("--workers", type=int, default=WORKERS)
     a = ap.parse_args()
     unknown = set(a.parts) - set(PARTS)
     if unknown:

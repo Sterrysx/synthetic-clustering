@@ -30,7 +30,7 @@ from sklearn.metrics import adjusted_rand_score
 from synthclust import recompute_metrics as rm
 from synthclust import bootstrap_null as bn
 from synthclust.checkpoint import ScenarioStore
-from synthclust.paths import RESULTS_DIR, main_arm_only
+from synthclust.paths import RESULTS_DIR, WORKERS, main_arm_only
 
 PAIRS_OUT = RESULTS_DIR / "ari_pairs.parquet"
 BOOT_OUT = RESULTS_DIR / "ari_boot.parquet"
@@ -165,7 +165,7 @@ def table(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("stage", choices=["run", "summarize", "table"])
-    ap.add_argument("--workers", type=int, default=20)
+    ap.add_argument("--workers", type=int, default=WORKERS)
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
     {"run": run, "summarize": summarize, "table": table}[a.stage](a)

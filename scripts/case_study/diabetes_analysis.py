@@ -22,6 +22,7 @@ from scipy.stats import binomtest
 from sklearn.metrics import adjusted_rand_score
 from synthclust import recompute_metrics as rm
 from synthclust.bootstrap_null import reference, compare_ext
+from synthclust.paths import WORKERS
 
 OUT = os.path.join("results", "case_study")
 FEATS = ["glucose", "insulin", "sspg"]
@@ -66,7 +67,7 @@ def _one(job):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--B", type=int, default=1000)
-    ap.add_argument("--workers", type=int, default=20)
+    ap.add_argument("--workers", type=int, default=WORKERS)
     ap.add_argument("--synth", default="diabetes_synthetic.csv",
                     help="synthetic draws (e.g. one per variable ordering)")
     ap.add_argument("--tag", default="", help="suffix for the output files")

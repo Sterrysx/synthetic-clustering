@@ -72,7 +72,7 @@ from sklearn.preprocessing import StandardScaler
 
 from synthclust import recompute_metrics as rm
 from synthclust.checkpoint import ScenarioStore
-from synthclust.paths import RESULTS_DIR, FIDELITY_RESULTS
+from synthclust.paths import RESULTS_DIR, FIDELITY_RESULTS, WORKERS
 
 BASE_SEED = 20260929
 N_DATASETS = 144 * len(rm.REPS)       # original datasets (720 at n = 5, 7200 at n = 50)
@@ -785,9 +785,9 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("stage", choices=["boot", "relative", "summarize", "tables", "selftest"])
     ap.add_argument("--B", type=int, default=30, help="bootstrap resamples per dataset")
-    ap.add_argument("--draws", type=int, default=1000,
+    ap.add_argument("--draws", type=int, default=rm.N_SYN,
                     help="synthetic draws per original dataset for RVD (relative stage)")
-    ap.add_argument("--workers", type=int, default=16)
+    ap.add_argument("--workers", type=int, default=WORKERS)
     ap.add_argument("--limit", type=int, default=0, help="first N units only (testing)")
     ap.add_argument("--restart", action="store_true")
     args = ap.parse_args()
