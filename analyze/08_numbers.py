@@ -42,6 +42,7 @@ FULLRANGE_DESC = (
     "from OLS on the 720 dataset-level proportions, factors categorical."
 )
 
+# Frozen text of results/ari_summary.json "_description"; it names the old script paths.
 ARI_DESC = (
     "Purpose: Partition agreement (ARI) between original and synthetic data, for every\n"
     "         original dataset of the simulation, with its bootstrap null. No matching of\n"
