@@ -1,17 +1,21 @@
-# Install the R packages the generation scripts need.
+# Install the R packages that the generation and case-study scripts need.
+# Then check that arrow can read this project's parquet files, and print the
+# software versions and citations that the manuscript reports.
 #
-#   Rscript R/setup.R
+# Usage:   Rscript R/setup.R          (also run by `make setup`)
+# Reads:   one parquet file from data/original/ and one from data/synthetic/, if
+#          they exist (SYNTHCLUST_DATA sets where data/ is).
+# Writes:  packages into your personal R library (R_LIBS_USER). It creates the
+#          library if needed and never touches the system library, so no root is
+#          needed. Run once per machine.
 #
-# Installs into your personal library, creating it if necessary. Never touches
-# the system library, so no root is needed. Run once per machine.
-#
-# Non-interactive Rscript will NOT offer to create a personal library the way an
-# interactive R session does -- it just fails with "lib is not writable". That is
-# why this script computes and creates the path explicitly.
+# Rscript, unlike an interactive R session, does not offer to create a personal
+# library. It fails with "lib is not writable". So this script works out the
+# path and creates it.
 
-# Resolve the repo from this script's own path, so it works from any directory
-# (same convention as the generation scripts). SYNTHCLUST_DATA relocates the
-# datasets without moving the code.
+# Find the repository from this script's own path, so it works from any
+# directory (as in the generation scripts). SYNTHCLUST_DATA moves the datasets
+# without moving the code.
 .args <- commandArgs(trailingOnly = FALSE)
 .f <- grep("^--file=", .args, value = TRUE)
 REPO <- if (length(.f)) {
@@ -44,7 +48,7 @@ if (file.access(lib, 2) != 0) {
 
 cat("installing into:", lib, "\n\n")
 
-needed <- c("jsonlite", "mvtnorm", "arrow", "synthpop")
+needed <- c("jsonlite", "mvtnorm", "arrow", "synthpop", "rrcov")   # rrcov: case study
 missing <- needed[!(needed %in% rownames(installed.packages()))]
 
 if (!length(missing)) {
@@ -62,13 +66,13 @@ for (p in needed) {
                 as.character(packageVersion(p, lib.loc = .libPaths()))))
 }
 
-# A minimal arrow build (the default when it falls back to source without
-# libarrow) lacks some parquet codecs and fails only at READ time with
+# A minimal arrow build (what you get when it builds from source without
+# libarrow) lacks some parquet codecs. It fails only when it reads a file, with
 # "Support for codec 'x' not built".
 #
-# The test is empirical: actually read an existing dataset file. Checking a
-# hardcoded codec is wrong -- this project writes uncompressed parquet by
-# default, so demanding zstd support would block a setup that works fine.
+# So the test reads a real dataset file. It does not demand one fixed codec:
+# the project writes uncompressed parquet by default, so requiring zstd would
+# reject a setup that works.
 if (!("arrow" %in% still)) {
   cat("\n--- arrow parquet support ---\n")
   caps <- tryCatch(arrow::arrow_info()$capabilities,
@@ -79,8 +83,8 @@ if (!("arrow" %in% still)) {
     }
   }
 
-  # Read a real file if any dataset exists yet. This is the only check that
-  # matters: it exercises whatever codec the data on disk actually uses.
+  # Read a real file if any dataset exists yet. This tests the codec that the
+  # data on disk uses.
   probe <- character(0)
   for (d in c(file.path(DATA_ROOT, "data", "original"),
               file.path(DATA_ROOT, "data", "synthetic"))) {
@@ -128,9 +132,8 @@ if (length(still)) {
   quit(status = 1)
 }
 
-# Record the exact software versions and the canonical R citation. The
-# manuscript has to state these (reviewer request), and citation() is the only
-# authoritative source for how to cite R itself.
+# Print the exact software versions and the R citation. The manuscript
+# states them. citation() is the official source for how to cite R.
 cat("\n--- versions for the manuscript ---\n")
 cat(sprintf("  %s\n", R.version.string))
 cat(sprintf("  platform  %s\n", R.version$platform))

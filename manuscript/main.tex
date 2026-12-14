@@ -6,8 +6,6 @@
 %  (J. Cortes, D. Fernandez): fixed candidate range {2,...,8} as primary,
 %  bootstrap null (B = 30) for count agreement and geometric metrics,
 %  scale-free metrics, appendices moved to the supplementary material.
-%  See CHANGES_v5.md. Sentences in V. Lopez's Conclusions paragraph that
-%  were changed are marked with "% VL-EDIT" for her approval.
 %
 %  Every number in this file comes from results/fullrange_summary.json,
 %  results/bootstrap_summary.json or results/v5_extra_numbers.json; the
@@ -20,11 +18,7 @@
 %
 %  sn-jnl.cls and sn-basic.bst are Springer Nature's official copies, from the
 %  journal article template package (December 2024 version) on Springer's LaTeX
-%  author-support page (replaced 27 Oct 2026; the earlier third-party copies are
-%  in _backup_v5_preDJ/class_thirdparty/).
-%
-%  \pdfmapfile below is a workaround for a broken font-map index on the build
-%  machine. On a normal TeX installation, delete that one line.
+%  author-support page.
 %
 %  BUILD VARIANTS (see joc_prep/README.md; ./build_submission.sh does this)
 %  ---------------------------------------------------------------------
@@ -51,8 +45,6 @@
 \input{joc_prep/joc_bib}
 \providecommand\SetBlind{false}
 \input{joc_prep/blind}
-
-\pdfmapfile{=local.map}          %% build-machine workaround; delete elsewhere
 
 %%%% Standard Springer Nature preamble (from sn-article.tex)
 \usepackage{graphicx}%

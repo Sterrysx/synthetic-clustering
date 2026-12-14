@@ -1,304 +1,163 @@
-# Does synthetic data preserve cluster structure?
+# Cluster analysis of CART-synthesised data
 
-A factorial evaluation of partitioning and hierarchical clustering on
-CART-generated data.
+Code for the article in `manuscript/`. It asks how well k-means and Ward's
+method find the same groups in synthetic data (synthpop CART) as in the
+original data.
 
-Companion code for the manuscript in `manuscript/`. 144 scenarios crossing
-cluster count, separation, dimensionality, correlation and distribution family;
-720,000 original–synthetic dataset pairs; recovery of the number of groups plus
-three geometric-fidelity metrics.
+The design crosses five factors into 144 scenarios: number of groups, group
+separation, dimension, correlation and distribution (Normal or Gamma). Each
+scenario has 5 original datasets and 1000 synthetic draws of each, so 720,000
+original–synthetic pairs. A bootstrap of the original data gives the floor:
+the change that resampling alone causes. A case study repeats the analysis on
+the Reaven & Miller (1979) diabetes data.
+
+## What is in the repository
+
+| shipped | not shipped (made by the pipeline) |
+|---|---|
+| all code (R and Python), `config.json` | the datasets: 144 original and 144,000 synthetic Parquet files, 21 GB |
+| the summaries every number in the article comes from: `results/*.json` | the large result tables `results/*.parquet` (about 160 MB) |
+| the table and figure files: `manuscript/tables/`, `manuscript/figures/` | |
+| the seed of every scenario: `results/scenario_index.csv` | |
+| the m = 100 rerun table `results/khat_fidelity_full_m100.parquet`, read by `v5_tables.py` | |
+| the case-study original data `results/case_study/diabetes_original.csv` | |
+
+## Software
+
+The stored results were made with:
+
+- Python 3.12.13: scikit-learn 1.9.0, numpy 2.5.1, scipy 1.18.0, pandas 3.0.5,
+  pyarrow 25.0.0, statsmodels 0.15.0. `uv.lock` pins every package.
+- R 4.5.2: synthpop 1.9.2, rpart 4.1.24, arrow 25.0.0, mvtnorm, jsonlite;
+  rrcov 1.7.7 for the case study.
 
 ## Install
 
-Requires [uv](https://docs.astral.sh/uv/) and, for data generation only, R.
+You need [uv](https://docs.astral.sh/uv/) and R.
 
 ```bash
-uv sync                 # creates .venv and installs the package
+uv sync --extra dev     # Python environment in .venv (dev adds pytest)
+Rscript R/setup.R       # R packages, into your personal R library
 ```
 
-The R scripts need `jsonlite`, `mvtnorm`, `arrow` and `synthpop`. Install once:
-
-```bash
-Rscript R/setup.R
-```
-
-This creates your personal R library if it does not exist and installs there —
-no root, and the system library is left alone. A bare
-`Rscript -e 'install.packages(...)'` does **not** work here: non-interactive R
-will not offer to create a personal library the way an interactive session does,
-so it targets `/usr/local/lib/R/site-library` and fails with *"lib is not
-writable"*.
-
-**`arrow` must be built with ZSTD support.** The parquet datasets are
-ZSTD-compressed, and a minimal `arrow` build — what you get when the source
-install cannot find `libarrow` — fails only at read time with *"Support for codec
-'zstd' not built"*. `R/setup.R` checks for this and tells you what to do. The fix:
-
-```bash
-Rscript -e 'Sys.setenv(LIBARROW_MINIMAL="false", ARROW_WITH_ZSTD="ON");
-            install.packages("arrow", repos="https://cloud.r-project.org")'
-```
-
-If it still builds minimal, install the system library first
-(`sudo apt install libarrow-dev libparquet-dev`) and reinstall. `arrow` may also
-need `libcurl4-openssl-dev` and `libssl-dev` to build at all.
-
-To check an existing install: `Rscript -e 'arrow::arrow_info()$capabilities'`.
-
-**If you cannot get a ZSTD-capable `arrow`**, convert the datasets instead —
-pyarrow ships every codec, so the Python side is unaffected either way:
-
-```bash
-uv run convert-codec --check          # report current codecs
-uv run convert-codec                  # zstd -> uncompressed, in place, ~2 s
-export SYNTHCLUST_PARQUET_CODEC=uncompressed   # so new files match
-```
-
-Costs little disk, because float64 noise barely compresses — measured over every
-file: `data/original` 38.0 → 39.7 MB (+4.4%), `data/synthetic` 2.12 → 2.17 GB
-(+2.4%), projecting to 21.2 → 21.8 GB at m = 1000. The conversion is lossless
-and idempotent — each file is
-rewritten via a temporary and verified against the original before replacing it.
-
-The generation scripts check for these packages and stop with a pointer to
-`R/setup.R` if any are missing; they never install anything themselves.
-
-Both R scripts resolve the repository from their own path, so they can be run
-from any working directory.
-
-## Running the whole pipeline
-
-```bash
-make all          # setup -> data -> clustering -> metrics -> figures -> PDFs
-make status       # what exists now
-make help         # all targets
-make verify       # check every parquet is readable and complete
-```
-
-`make all` skips stages whose outputs are already present and current, so it is
-safe to re-run after an interruption. `make setup` runs every time (it is
-idempotent, and it is what catches an `arrow` build missing a needed codec).
-
-**Every stage is resumable.** Kill any of them and re-run `make all`; work
-already finished is kept.
-
-| stage | unit of progress | on restart |
-|---|---|---|
-| `original` | one dataset file | skips files that exist |
-| `synthetic` | one dataset file | skips files that exist |
-| `cluster` | one design scenario (144) | skips checkpointed scenarios |
-| `metrics` | one design scenario (144) | skips checkpointed scenarios |
-
-Synthesis writes each dataset to a temporary and renames it — rename is atomic,
-so a kill cannot leave a half-written file that the skip check would later
-accept. The analysis stages write a per-scenario shard into
-`results/.partial_<stage>/` as each scenario finishes, then merge the shards into
-the final parquet and delete the directory. Worst case you lose the scenarios
-that were in flight, not the stage.
-
-Two things the checkpointing deliberately refuses to do:
-
-- **It never records an empty scenario.** An empty result means the inputs were
-  missing (typically synthesis had not reached that scenario yet), not that the
-  work is done — recording it would skip that scenario permanently and silently
-  drop it from the merged output. Such scenarios are reported and retried.
-- **It warns rather than pretending completeness.** If fewer than 144 scenarios
-  are present at merge time you get an explicit `PARTIAL result` warning.
-
-Force a clean recomputation with `--restart`:
-
-```bash
-uv run recompute-metrics --restart
-uv run run-clustering --restart
-```
-
-Wall times from the completed m = 1000 run (18 workers, Ryzen 9 9900X):
-synthesis 1.24 h, clustering ~3.6 h, metrics 4.44 h, total ~9.3 h. See
-"Adapting the parallelism to your hardware" below for what is measured and what
-is extrapolated.
-
-Results carry a `results/.design-m<M>` stamp. Changing `m` invalidates it and
-forces the analysis stages to rerun, so results from a previous `m` cannot be
-silently mistaken for current ones.
-
-## Changing the number of synthetic draws (m)
-
-`m` is read from `config.json` by every stage, so change it in one place:
-
-```json
-"m": 1000
-```
-
-Then regenerate — the existing datasets are for the old `m` and are not reused.
-Move them aside first rather than deleting:
-
-```bash
-mv data/synthetic data/synthetic_m100
-make all
-```
-
-Or stage by stage, with the estimates from above:
-
-```bash
-Rscript R/generate_synthetic.R      # 1.24 h, 21 GB at m = 1000
-uv run run-clustering               # ~3.6 h
-uv run recompute-metrics            # 4.44 h
-```
-
-Costs scale linearly in `m`: at `m = 1000` expect **~9.3 h total** and 21 GB of
-synthetic data (144,000 files). See the estimate provenance above — these are
-per-unit costs measured on this machine and multiplied out, not timings from a
-completed `m = 1000` run.
-
-**The seed stride was widened for `m > 100`.** The original formula reserved 100
-seed slots per replicate, so at `m = 1000` a draw's seed collided with a
-different replicate's draw (rep 1 draw 200 and rep 2 draw 100 both got 10316) —
-96% of draws at `m = 1000` shared a seed with another draw. The stride is now
-`10^7` per scenario and `10^5` per replicate, supporting `m` up to 99,999. This
-changes every seed, so datasets regenerated now will **not** be bit-identical to
-the committed `results/*.parquet`, which came from the original `m = 100` run.
-
-## Data
-
-The generated datasets are about 21 GB (144 original + 144,000 synthetic parquet files) and are **not** committed. Three ways to get them, cheapest first:
-
-1. **You may not need them.** `results/clustering_results.parquet` and
-   `results/khat_fidelity_full.parquet` are committed and contain every number
-   in the manuscript. Rebuilding the figures, the supplementary table or the PDFs
-   needs only those two files — the raw datasets are not read.
-2. **Point at an existing copy.** `data/` here is a symlink to the sibling
-   `../ml-research/clustering/data` study directory. If you move things, either
-   repoint it or set:
-   ```bash
-   export SYNTHCLUST_DATA=/path/containing/data/
-   ```
-   The target must contain `data/original/` and `data/synthetic/`.
-3. **Regenerate** with the two R scripts (step 1–2 below). Deterministic:
-   `config.json` fixes `random_seed_base = 16`, so you get the same datasets.
-   Needs R with `synthpop`, `arrow`, `mvtnorm`, `jsonlite`, and ~2.2 GB free.
+`R/setup.R` installs only what is missing and never writes to the system
+library. It also prints which Parquet codecs `arrow` supports. The
+default codec is `uncompressed`. To use ZSTD instead, set
+`SYNTHCLUST_PARQUET_CODEC=zstd`; `R/setup.R` says how to get an `arrow` build
+that supports it. `uv run convert-codec` rewrites existing files from one codec
+to the other without changing a value.
 
 ## Reproduce
 
-Start at whichever step you have inputs for. **With this repository as shipped,
-step 5 works immediately** — everything above it is already done.
+One command runs every stage, from the data to the PDFs:
 
-| | step | command | needs | runtime |
-|---|---|---|---|---|
-| 1 | 144 original datasets | `Rscript R/generate_original.R` | R + packages | ~1 min |
-| 2 | 144,000 synthetic files | `Rscript R/generate_synthetic.R` | step 1 | ~1.2 h |
-| 3 | recovery of the number of groups | `uv run run-clustering` | steps 1–2 | ~20 min |
-| 4 | fidelity metrics, both $k_{\max}$ rules | `uv run recompute-metrics` | steps 1–2 | **31 min** |
-| 5 | figures + supplementary table | `uv run make-figures`<br>`uv run make-supp-table` | `results/*.parquet` | ~5 s |
-| 6 | the PDFs | `cd manuscript && ./build.sh main`<br>`./build.sh supplementary` | step 5 | ~10 s |
+```bash
+make all          # runs scripts/pipeline.py
+make watch        # in a second terminal: progress, read only
+make status       # what exists now
+```
 
-Steps 3 and 4 are independent of each other; both read the datasets and neither
-reads the other's output. Step 5 reads only the two committed parquet files.
+The pipeline has 11 phases. Each one is skipped when its output exists and is
+newer than its input. A killed run continues where it stopped: the data
+generators skip files that exist, and the analysis stages keep one checkpoint
+per (scenario, replicate) unit in `results/.partial_<stage>/`. Start at a later
+phase with `uv run python scripts/pipeline.py --from N`.
 
-Runtimes measured on a 24-core workstation: step 4 at 1,880 s over 20 worker
-processes is the only substantial one. Steps 1–3 are quoted from the original
-study's file timestamps rather than measured directly, so treat them as
-approximate. Step 2 writes about 21 GB.
+| | phase | command run by the pipeline | wall time, 18 workers |
+|---|---|---|---|
+| 1 | environment | `Rscript R/setup.R`, `uv sync` | |
+| 2 | original data | `Rscript R/generate_original.R` | seconds |
+| 3 | synthetic data | `Rscript R/generate_synthetic.R` | 1.24 h |
+| 4 | clustering | `uv run run-clustering` | 3.6–4.8 h |
+| 5 | fidelity metrics | `uv run recompute-metrics` | 4.44 h |
+| 6 | bootstrap floor | `python -m synthclust.bootstrap_null boot` | 6 min |
+| 7 | scale-free metrics | `python -m synthclust.bootstrap_null relative` | 12 min |
+| 8 | partition agreement (ARI) | `python -m synthclust.ari_null run` | |
+| 9 | case study | `scripts/case_study/diabetes_synth.R`, `diabetes_orders.R`, `diabetes_analysis.py` | minutes |
+| 10 | tables and figures | `bootstrap_null summarize` and `tables`, `ari_null summarize` and `table`, `v5_tables`, `make-supp-table`, `make-figures`, the case-study tables | 20 s |
+| 11 | manuscript | `manuscript/build.sh main`, `build.sh supplementary` | 5 s |
+
+Times are from an AMD Ryzen 9 9900X (12 cores, 46 GiB); Supplementary Table S9
+gives how each was measured. No later phase reads the output of phase 4. It
+stays because the article reports its cost. Cost grows linearly with `m` and
+with the number of scenarios, and with the square of `N`.
+
+## Check that the code still gives the stored results
+
+```bash
+make check-same   # about 2 minutes
+```
+
+`check_same` has four parts. `rows` recomputes a fixed sample of rows from the
+raw data and compares them with the stored tables, value for value. `outputs`
+rebuilds every summary, table and figure and compares it with the committed
+file. `original` and `synthesis` run the R generators again (all 144 original
+datasets, and draw 1 of every scenario) and compare the files. Run it after any
+change to the code. It needs the datasets and the stored result tables.
+
+The original datasets are equal to the stored ones in 120 of 144 files. The
+other 24, the correlated Normal scenarios, differ by at most 4e-15, the last
+digit, because their eigen decomposition depends on the LAPACK build.
+
+## Seeds
+
+`config.json` sets `random_seed_base = 16`. The seed of a synthetic draw is
+
+    base + g * 10^7 + r * 10^5 + offset + d
+
+with g the scenario's position in R's sorted file list, r the replicate and d
+the draw. The offset is 0 for the main arm and 50,000 for the non-proper arm,
+so the two arms never share a seed while m ≤ 50,000. R's `sort()` depends on
+the locale, so `R/common.R` fixes the sort order (ICU, en_US) in the generator
+and its workers. `results/scenario_index.csv` lists g, the Python index s used
+by the bootstrap seeds, and the seed of each scenario; `generate_synthetic.R`
+stops if its file order differs from that table. Checked: the synthesis gives
+the same files under the C, C.UTF-8 and en_US.UTF-8 locales.
+
+## Workers and memory
+
+`SYNTHCLUST_WORKERS` sets the number of worker processes for every stage, R and
+Python. The default is the number of cores minus 2. Each worker holds the
+pairwise distances of one dataset, about `(N/1000)^2 × 8 MB`: small at the
+default `N = 1000`, but 800 MB at `N = 10000`.
+
+## The non-proper arm
+
+`synthpop::syn()` resamples the data before it fits each variable's tree when
+`proper = TRUE`, the setting used in the main study. The non-proper arm repeats
+the study with `proper = FALSE` and splits the distortion into a tree part and a
+resampling part:
+
+```bash
+REFERENCE=<folder with this arm's pilot draws> bash scripts/run_nonproper_arm.sh
+```
+
+It writes `data/synthetic_nonproper/`, `results/nonproper/`,
+`results/arm_split.json` and `manuscript/tables/tabS_arms.tex`, and never
+changes the main arm's files. Run it again after a kill: each step continues or
+is skipped when done.
 
 ## Layout
 
 ```
-config.json                    the design grid (N, p, k, rho, sep, m, seeds)
-R/
-  generate_original.R          144 OD datasets from the factorial design
-  generate_synthetic.R         144,000 SD files (720,000 synthetic datasets) via synthpop CART
-src/synthclust/
-  paths.py                     filesystem layout, SYNTHCLUST_DATA override
-  clustering_utils.py          detect_optimal_k, quality metrics
-  run_clustering.py            720,000 evaluations -> clustering_results.parquet
-  recompute_metrics.py         MCD, MVD, dGini, silhouette, both k_max rules
-  make_figures.py              the seven manuscript figures
-manuscript/
-  main.tex supplementary.tex   the article
-  refs.bib                     31 references
-  sn-jnl.cls sn-basic.bst      Springer Nature class (see caveat below)
-  supp_table.tex               generated by `uv run make-supp-table`
-  figures/                     7 figures as pdf + png
-  build.sh                     three-pass pdftex + bibtex
-results/
-  clustering_results.parquet   720,000 x 23  recovery results
-  khat_fidelity_full.parquet   720,000 x 25  fidelity metrics, both k_max rules
-docs/
-  REVISION_NOTES.md            every flaw found in the first draft and its fix
-  RESPONSE_TO_COMMENTS.md      comment-by-comment reply to the reviewers
-  CODE_STRUCTURE.md            what changed from the original pipeline and why
-  refs_shortlist.md            22 screened reference candidates
-  verify_notebook_metric.py    forensic: reproduces the superseded metric
+config.json               the design: N, p, k, rho, separation, m, seeds
+R/                        data generation: generate_original.R, generate_synthetic.R, setup.R
+src/synthclust/           the Python stages (one module per stage) and paths.py
+scripts/pipeline.py       runs every stage in order
+scripts/case_study/       the diabetes case study
+scripts/checks_v5/        checks cited in the supplementary material
+scripts/run_nonproper_arm.sh   the non-proper arm
+results/                  summaries (JSON), case-study results, seed table
+manuscript/               the article, its tables and figures
+docs/RERUN_n50_m100.md    how the n = 50, m = 100 rerun was made
+tests/                    tests of the checkpoint and resume code
 ```
 
-## Adapting the parallelism to your hardware
+## Notes
 
-Every stage is embarrassingly parallel over design units, so the pipeline scales
-with cores and needs no configuration to run correctly — only to run *well* on a
-machine unlike the one used here.
-
-**One knob, everywhere.** `SYNTHCLUST_WORKERS` sets the worker count for all four
-stages (both R generators, the clustering evaluation, and the fidelity metrics):
-
-```bash
-SYNTHCLUST_WORKERS=8 make all        # 8 workers throughout
-uv run recompute-metrics --workers 8 # or per-stage, for the Python stages
-```
-
-Unset, each stage defaults to roughly two below the detected core count. That is
-a reasonable default on a dedicated machine and too aggressive on a laptop you
-are also using.
-
-**Memory is the real constraint, not cores.** Ward's linkage and the silhouette
-both need the pairwise distance structure, so each worker holds
-$O(N^2)$ doubles: about 8 MB per worker at `N = 1000`, but 800 MB at
-`N = 10000`. Raising `N` while keeping the worker count fixed is what runs a
-machine out of memory. Budget roughly
-
-```
-workers x (N/1000)^2 x 8 MB
-```
-
-and leave headroom. At the default `N = 1000` this is negligible and you can use
-every core.
-
-**Reference timings.** On an AMD Ryzen 9 9900X (12 cores / 24 threads, 46 GiB)
-with 18 workers, at `m = 1000`:
-
-| stage | wall time | evidence |
-|---|---|---|
-| synthetic data (144,000 datasets) | 1.24 h | interval over which outputs were written |
-| clustering (720,000 pairs) | ~3.6–4.8 h | two measurements on random samples of 3,000 inputs, scaled (`scripts/checks_v5/time_sample.py`) |
-| fidelity metrics (1.15e7 fits) | 4.44 h | instrumented, direct measurement |
-| **total** | **~9.3–10.5 h** | |
-
-Scaling is linear in `m` and in the number of scenarios, and quadratic in `N`.
-At `m = 100` the whole pipeline takes about a tenth as long and reproduces every
-reported estimate to within 0.025 — useful for a smoke test before committing to
-the full run. Disk: 21 GB of synthetic Parquet at `m = 1000`, 2.1 GB at `m = 100`.
-
-**If a stage dies, just re-run it.** Generation skips datasets that already
-exist; the two analysis stages checkpoint each of the 720 (scenario, replicate)
-units and resume from the last completed one. Nothing is lost but the units in
-flight.
-
-## Two things to know
-
-**The metrics come from two different scripts, deliberately.**
-`run_clustering.py` (unchanged from the original study) produces the recovery
-rates. `recompute_metrics.py` produces the geometric-fidelity metrics, which the
-original pipeline never saved. The two use different `k_max` conventions and
-different standardisation; both are documented in
-`docs/REVISION_NOTES.md` sections 3.2 and 5.6, and `recompute_metrics.py`'s
-docstring states its own convention. Read that before comparing numbers across
-the two files.
-
-**`sn-jnl.cls` came from a third-party mirror.** Springer's own download page was
-unreachable when this was assembled, so the class was fetched from a GitHub
-mirror. It compiles correctly, but **replace it with the official copy from
-Springer before submitting**. If the journal requires numbered mathphys style,
-switch to `\documentclass[pdflatex,sn-mathphys-num]{sn-jnl}` and obtain
-`sn-mathphys-num.bst`.
-
-`manuscript/build.sh` and `manuscript/texfmt/` are workarounds for a broken TeX
-Live install on the machine this was written on. On a normal install,
-`latexmk -pdf main.tex` is enough and both can be deleted.
+- Two stages standardise the data in different ways, on purpose.
+  `run_clustering.py` scales each dataset on its own. `recompute_metrics.py`
+  fits the scaler on the original data and applies it to the synthetic data,
+  so MCD and MVD are distances in one coordinate system. Its docstring says
+  why.
+- `manuscript/build.sh` runs `latexmk -pdf` and exits non-zero when LaTeX fails.

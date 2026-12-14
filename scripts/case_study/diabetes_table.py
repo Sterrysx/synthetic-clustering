@@ -1,6 +1,16 @@
-"""Table 5 (case study): every number of the diabetes comparison, from diabetes_summary.json."""
-import json, os
-S = json.load(open(os.path.join("results", "case_study", "diabetes_summary.json")))
+"""Case-study table (tab:case in the main text): every number of the diabetes comparison.
+
+Usage:
+    python scripts/case_study/diabetes_table.py              -> tab_case.tex (main text)
+    python scripts/case_study/diabetes_table.py _nonproper   -> tab_case_nonproper.tex
+
+The argument is the --tag given to diabetes_analysis.py.
+Reads:  results/case_study/diabetes_summary<tag>.json.
+Writes: manuscript/tables/tab_case<tag>.tex, and prints the table.
+"""
+import json, os, sys
+TAG = sys.argv[1] if len(sys.argv) > 1 else ""
+S = json.load(open(os.path.join("results", "case_study", f"diabetes_summary{TAG}.json")))
 A = S["algos"]
 f3 = lambda x: f"{x:.3f}".replace("-", "$-$")
 rows = [("AG", "ag"), ("ARI", "ari"), ("MCD", "mcd"), ("MVD", "mvd"), (r"$\Delta G$", "dgini"), ("RVD", "rvd")]
@@ -21,5 +31,5 @@ for a in ("km", "hc"):
     e = A[a]["ari_clin"]; c += [f3(e["syn"]), f3(e["boot"]), f3(e["excess"])]
 L.append(r"ARI (clinical) & " + " & ".join(c) + r" \\")
 L += [r"\bottomrule", r"\end{tabular}"]
-open(os.path.join("manuscript", "tables", "tab_case.tex"), "w").write("\n".join(L) + "\n")
+open(os.path.join("manuscript", "tables", f"tab_case{TAG}.tex"), "w").write("\n".join(L) + "\n")
 print("\n".join(L))

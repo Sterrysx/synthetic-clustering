@@ -6,7 +6,6 @@
 #   ./build_submission.sh title    -> submission/title_page.pdf
 #   ./build_submission.sh named    -> submission/main_named.pdf
 #                                     (+ submission/supplementary_named.pdf)
-#   ./build_submission.sh diff     -> submission/main_diff_v4_v5.pdf
 #   ./build_submission.sh check    -> anonymity + metadata checks on the blind PDFs
 #   ./build_submission.sh all      -> all of the above, then check
 #
@@ -63,27 +62,6 @@ suppblind() { job supplementary_blind '\def\SetReferee{}\def\SetBlind{true}\inpu
 named()     { job main_named '\def\SetBlind{false}\input{main}'
               job supplementary_named '\def\SetBlind{false}\input{supplementary}'; }
 title()     { job title_page '\input{joc_prep/title_page}'; }
-latexdiff_v4_v5() {
-  # old = _backup_v4/main.tex (v4), new = main.tex (v5).  The v5 abstract
-  # (abstract.tex) is inlined into a temporary copy so that it is compared
-  # word by word; the v5 tables are \input from tables/ and, like every
-  # tabular, are marked as whole blocks (PICTUREENV) because latexdiff markup
-  # inside alignments does not compile.  Typeset in the named, normal layout
-  # with the v5 figures.
-  python3 - <<'PY'
-import pathlib
-s = pathlib.Path('main.tex').read_text()
-a = pathlib.Path('abstract.tex').read_text()
-a = ''.join(l for l in a.splitlines(True) if not l.startswith('%')).rstrip().rstrip('%')
-assert s.count(r'\abstract{\input{abstract}}') == 1
-pathlib.Path('main_v5_for_diff.tex').write_text(s.replace(r'\abstract{\input{abstract}}', r'\abstract{' + a + '}'))
-PY
-  latexdiff --type=UNDERLINE --math-markup=whole \
-    --config="PICTUREENV=(?:picture|DIFnomarkup|tabular)[\w\d*@]*" \
-    --exclude-textcmd="section,subsection,subsubsection,paragraph" --append-textcmd="abstract,keywords" \
-    _backup_v4/main.tex main_v5_for_diff.tex > main_diff_v4_v5.tex 2> main_diff_v4_v5.latexdiff.log
-  job main_diff_v4_v5 '\def\SetBlind{false}\input{main_diff_v4_v5}'
-}
 check() {
   # Identifying strings that must not occur in the anonymised PDFs.  Author
   # surnames also occur legitimately in the reference list (third-person
@@ -106,7 +84,7 @@ check() {
 
 case "${1:-all}" in
   blind) blind ;; suppblind) suppblind ;; title) title ;; named) named ;;
-  diff) latexdiff_v4_v5 ;; check) check ;;
-  all) blind; suppblind; title; named; latexdiff_v4_v5; check ;;
+  check) check ;;
+  all) blind; suppblind; title; named; check ;;
   *) echo "usage: $0 [blind|suppblind|title|named|diff|check|all]"; exit 1 ;;
 esac

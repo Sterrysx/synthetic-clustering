@@ -1,10 +1,16 @@
-# Time ONE synthesis task and report any error in full.
+# Time ONE synthesis task, show any error in full, and project the wall time
+# of a full run.
 #
-#   Rscript R/diagnose.R
+# Usage:   Rscript R/diagnose.R
+# Reads:   config.json and one file in data/original/ (SYNTHCLUST_DATA sets
+#          where data/ is).
+# Writes:  nothing it keeps. It writes one probe file to data/synthetic/ to test
+#          write access, then deletes it.
 #
 # One task = one (OD file, syn_idx) pair = 5 syn() calls (one per replicate)
-# = one output parquet. Multiply the reported per-task time by
-# 144 * m / n_workers to get the expected wall time of a full run.
+# = one output parquet. A full run takes about per-task time x 144 x m / workers.
+# The timing uses proper = TRUE and fixed seeds (12345 + replicate), not the
+# study's seeds and not R/arm.R.
 
 suppressWarnings(suppressPackageStartupMessages({
   library(jsonlite); library(synthpop); library(arrow)
@@ -37,7 +43,7 @@ od_files <- sort(list.files(in_dir, pattern = "^OD_.*[.]parquet$", full.names = 
 if (!length(od_files)) stop("no OD files in ", in_dir)
 cat("OD files found:", length(od_files), "\n")
 
-# Pick the largest scenario (p=10) -- the slowest case, so the estimate is conservative.
+# Use a p = 10 scenario. It is the slowest case, so the estimate is an upper bound.
 target <- grep("p10", od_files, value = TRUE)[1]
 if (is.na(target)) target <- od_files[1]
 cat("using:", basename(target), "\n\n")

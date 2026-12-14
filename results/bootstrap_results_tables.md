@@ -179,17 +179,6 @@ Ratio observed / floor (overall means): mcd_km 1.36, mcd_hc 1.14, mvd_km 1.46, m
 | dgini: observed_km_vs_observed_hc | 144 | 6 | 138 | 0 | -0.0308 | 108.0 | 2.09e-24 |
 | dgini: floor_km_vs_floor_hc | 144 | 10 | 132 | 2 | -0.0318 | 225.0 | 5.09e-23 |
 
-Comparison with the reviewer's provisional floor (720 datasets):
-
-| metric | ours | reviewer | ratio | Pearson r | mean |diff| | sep 0.1 ours/rev | sep 2 | sep 6 | sep 10 |
-|---|---|---|---|---|---|---|---|---|---|
-| mcd_km | 0.222 | 0.222 | 1.001 | 0.990 | 0.020 | 0.497 / 0.499 | 0.259 / 0.256 | 0.077 / 0.078 | 0.054 / 0.054 |
-| mcd_hc | 0.403 | 0.406 | 0.993 | 0.992 | 0.028 | 0.801 / 0.801 | 0.639 / 0.650 | 0.115 / 0.114 | 0.057 / 0.057 |
-| mvd_km | 0.150 | 0.151 | 0.992 | 0.978 | 0.017 | 0.276 / 0.285 | 0.169 / 0.165 | 0.095 / 0.097 | 0.059 / 0.058 |
-| mvd_hc | 0.324 | 0.324 | 1.000 | 0.987 | 0.032 | 0.557 / 0.557 | 0.483 / 0.488 | 0.188 / 0.182 | 0.068 / 0.067 |
-| dgini_km | 0.021 | 0.022 | 0.981 | 0.889 | 0.003 | 0.027 / 0.028 | 0.023 / 0.024 | 0.016 / 0.017 | 0.019 / 0.019 |
-| dgini_hc | 0.053 | 0.054 | 0.989 | 0.961 | 0.007 | 0.090 / 0.090 | 0.080 / 0.082 | 0.023 / 0.023 | 0.020 / 0.020 |
-
 ### item3
 
 Pairs used: 720000 (1000 draws per original dataset). Recomputed vs stored, max |diff|: mcd_km_max_abs_diff 0.0e+00, mcd_hc_max_abs_diff 0.0e+00, mvd_km_max_abs_diff 0.0e+00, mvd_hc_max_abs_diff 0.0e+00, dgini_km_max_abs_diff 0.0e+00, dgini_hc_max_abs_diff 0.0e+00
@@ -318,7 +307,7 @@ k x sep (Fig. 3):
 | k=4,sep=6 | 0.726 | 0.706 | 0.887 | 0.829 |
 | k=4,sep=10 | 0.953 | 0.948 | 0.984 | 0.980 |
 
-distribution x sep (Fig. 6):
+distribution x sep (Fig. 5):
 
 | cell | RR km | RR Ward | AG km | AG Ward |
 |---|---|---|---|---|

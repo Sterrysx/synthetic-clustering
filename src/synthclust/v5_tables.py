@@ -1,23 +1,35 @@
-"""Numbers and LaTeX table fragments for manuscript v5.
+"""Numbers and LaTeX table fragments for the manuscript.
 
-Everything is read from stored results; nothing is typed by hand:
-  results/fullrange_summary.json   (count results, fixed and capped range)
-  results/bootstrap_summary.json   (bootstrap null, geometric floor, scale-free metrics, collapse)
-  results/khat_fidelity_full.parquet (720,000 pairs; used for the few extra numbers below)
-  results/bootstrap_null.parquet   (43,200 bootstrap rows)
+Every number is read from stored results; none is typed by hand.
 
-Outputs
-  results/v5_extra_numbers.json     extra numbers quoted in the v5 text
-  manuscript/tables/*.tex           table fragments \\input by main.tex / supplementary.tex
+Usage:  PYTHONPATH=src python -m synthclust.v5_tables
 
-Run:  PYTHONPATH=src python -m synthclust.v5_tables
+Reads
+  results/fullrange_summary.json         count results, full range 2..8 and capped
+                                         range 2..min(k+3, 8)
+  results/bootstrap_summary.json         bootstrap null, geometric floor, scale-free
+                                         metrics, collapse cells
+  results/khat_fidelity_full.parquet     720,000 pairs; for extra_numbers()
+  results/khat_fidelity_full_m100.parquet  the m = 100 run; for the m = 100 vs 1000 check
+
+Writes
+  results/v5_extra_numbers.json     extra numbers quoted in the manuscript text
+                                    (also printed to the screen)
+  manuscript/tables/*.tex           table fragments \\input by main.tex / supplementary.tex:
+                                    tab_factors, tab_null, tab_floor (main text);
+                                    tabS_null_capped, tabS_floor, tabS_scalefree,
+                                    tabS_range, tabS_collapse, tabS_baseline
+
+On import the module stops unless SYNTHCLUST_ARM is the main (proper) arm, then
+reads the two JSON files.
 """
 import json
 import itertools
 import numpy as np
 import pandas as pd
-from synthclust.paths import RESULTS_DIR, REPO
+from synthclust.paths import RESULTS_DIR, REPO, main_arm_only
 
+main_arm_only("v5_tables")
 TAB = REPO / "manuscript" / "tables"
 TAB.mkdir(parents=True, exist_ok=True)
 FR = json.load(open(RESULTS_DIR / "fullrange_summary.json"))
@@ -97,9 +109,9 @@ def extra_numbers():
         f"k={k},sep={s:g}": {a: float((g[f"khat_syn_{a}_full"] == g.k).mean()) for a in ("km", "hc")}
         for (k, s), g in d.groupby(["k", "sep"])}
     # m = 100 run versus m = 1000: largest absolute difference in any marginal mean of
-    # Table 2 (RR, AG, both ranges) and of the overall/marginal geometric means
+    # RR and AG (both ranges, as in Table 2) and of the overall and marginal
+    # geometric metrics (MCD, MVD, Delta G)
     b = pd.read_parquet(RESULTS_DIR / "khat_fidelity_full_m100.parquet")
-    cols = []
     for dd in (d, b):
         for rng in ("full", "capped"):
             for a in ("km", "hc"):
@@ -151,7 +163,8 @@ def tab_factors():
 
 
 def tab_null(rng="full", fname="tab_null.tex"):
-    """Table 3 / S-table: AG, bootstrap null AG0 and excess, by sep and distribution."""
+    """Table 3 (full range) or Table S3 (capped range): AG, bootstrap null AG0 and excess,
+    by sep and distribution."""
     c = BS["item1_count_null"][rng]
     lines = [r"\begin{tabular}{llrrrrrr}", r"\toprule",
              r" & & \multicolumn{3}{c}{$k$-means} & \multicolumn{3}{c}{Ward} \\",
@@ -235,7 +248,8 @@ def _floor_block(fname, mets, strata):
 
 
 def tab_range():
-    """Supplementary: capped-range sensitivity (RR, AG by sep; both ranges; tie-corrected Wilcoxon)."""
+    """Supplementary: capped-range sensitivity (RR, AG by sep and distribution; both ranges;
+    Wilcoxon W and p for k-means vs Ward)."""
     lines = [r"\begin{tabular}{lrrrrrrrr}", r"\toprule",
              r" & \multicolumn{4}{c}{$\hat{k} \in \{2,\dots,8\}$ (main text)} & "
              r"\multicolumn{4}{c}{$\hat{k} \in \{2,\dots,\min(k+3,8)\}$} \\",
@@ -278,7 +292,11 @@ def tab_range():
 
 
 def tab_collapse():
-    """Supplementary: collapse cells, both algorithms, both ranges."""
+    """Supplementary: collapse cells, both algorithms, both ranges.
+
+    All columns use planted k >= 3 (where k-hat = 2 is an under-estimate), except
+    the last one, which uses all k.
+    """
     c = BS["item4_collapse"]
     lines = [r"\begin{tabular}{llrrrrrr}", r"\toprule",
              r" & & Datasets & Collapse & Evaluations & \multicolumn{2}{c}{AG} & $\hat{k}_R=2$, \\",
@@ -300,7 +318,11 @@ def tab_collapse():
 
 
 def tab_baseline(extra):
-    """Supplementary: AG, bootstrap null AG0 and the independent-pairs baseline (secondary)."""
+    """Supplementary: AG, bootstrap null AG0 and the independent-pairs baseline.
+
+    Pairs = share of pairs of independent original datasets of one scenario with the
+    same k-hat_R. It is a secondary reference; AG0 is the main one.
+    """
     cn = BS["item1_count_null"]["full"]
     pr = extra["independent_pairs"]["full"]
     lines = [r"\begin{tabular}{llrrrrrr}", r"\toprule",

@@ -1,15 +1,28 @@
 # ==============================================================================
-# SCRIPT: 02_generate_synthetic_data.R
-# PURPOSE: Generate Synthetic Data (SD) from each Original Data (OD) parquet
-#          file using synthpop (cart method).
-#          ** FULL DYNAMIC QUEUE (WORK STEALING) APPLIED **
+# Generate the synthetic data (SD): m CART draws (synthpop syn(), method "cart",
+# m from config.json) of every replicate in every original-data file.
+# One task = one (OD file, draw) pair = one output file with that draw for all
+# replicates. Background worker processes take tasks from a shared queue.
+#
+# Usage:   Rscript R/generate_synthetic.R          (or `make synthetic`)
+#          SYNTHCLUST_ARM=nonproper Rscript R/generate_synthetic.R
+#          SYNTHCLUST_WORKERS=12 Rscript R/generate_synthetic.R
+# Reads:   config.json (m, random_seed_base), data/original/OD_*.parquet.
+# Writes:  data/synthetic/SD_cart_<scenario>_syn<draw>.parquet, or
+#          data/synthetic_nonproper/ for the non-proper arm (R/arm.R).
+#          SYNTHCLUST_DATA sets where data/ is. SYNTHCLUST_PARQUET_CODEC sets the
+#          codec (default uncompressed). Files that already exist are kept, so a
+#          second start continues an interrupted run.
+#
+# Seeds: each syn() call gets its own seed (syn_seed in the worker code below).
+# set.seed(999) only shuffles the order of the task queue.
 # ==============================================================================
 
 # 1. Setup & Imports
 # ------------------------------------------------------------------------------
-# Required packages are NOT auto-installed: installing into a system library
-# needs root, and silently writing to /usr/local/lib/R is the wrong default for
-# a reproducibility script. Install them once with  Rscript R/setup.R
+# Required packages are NOT installed here. Installing into a system library
+# needs root, and a reproducibility script should not write to /usr/local/lib/R
+# without asking. Install them once with  Rscript R/setup.R
 local({
   need <- c("jsonlite", "synthpop", "arrow")
   miss <- need[!(need %in% rownames(installed.packages()))]
@@ -24,9 +37,9 @@ suppressWarnings(suppressPackageStartupMessages(library(jsonlite)))
 
 # 2. Locate the repository, independently of the working directory
 # ------------------------------------------------------------------------------
-# Resolved from this script's own path, so the script can be run from anywhere
-# (repo root, R/, or by absolute path). SYNTHCLUST_DATA overrides where the
-# datasets live, matching src/synthclust/paths.py.
+# Found from this script's own path, so the script runs from any directory
+# (repo root, R/, or by absolute path). SYNTHCLUST_DATA sets where the datasets
+# are, as in src/synthclust/paths.py.
 script_path <- local({
   a <- commandArgs(trailingOnly = FALSE)
   f <- sub("^--file=", "", a[grepl("^--file=", a)])
@@ -42,28 +55,21 @@ config     <- fromJSON(config_path)
 m_syn      <- config$simulation$m             # number of synthetic reps per OD rep
 base_seed  <- config$simulation$random_seed_base
 
-# Parquet codec for the outputs. Default is uncompressed: on this data ZSTD
-# saves only ~2.4% (float64 noise is close to incompressible), and an `arrow`
-# built without ZSTD support -- the common outcome when it falls back to a
-# source build -- cannot read or write those files at all. The 2.4% is not
-# worth a toolchain dependency. Override with:
-#   export SYNTHCLUST_PARQUET_CODEC=zstd
-PARQUET_CODEC <- Sys.getenv("SYNTHCLUST_PARQUET_CODEC", unset = "uncompressed")
-local({
-  # Fail now, not 10,000 files into the run. R arrow spells "no compression" as
-  # "uncompressed" (pyarrow calls it "none"); accept either.
-  valid <- c("uncompressed", "none", "snappy", "gzip", "zstd", "lz4", "brotli")
-  if (!(PARQUET_CODEC %in% valid)) {
-    stop("SYNTHCLUST_PARQUET_CODEC='", PARQUET_CODEC, "' is not recognised.\n",
-         "  valid: ", paste(valid, collapse = ", "), call. = FALSE)
-  }
-  if (PARQUET_CODEC == "zstd" && !isTRUE(arrow::arrow_info()$capabilities[["zstd"]])) {
-    stop("codec 'zstd' requested but this arrow build lacks ZSTD support.\n",
-         "  run  Rscript R/setup.R  for the fix, or use the default",
-         " (uncompressed).", call. = FALSE)
-  }
-})
-if (PARQUET_CODEC == "none") PARQUET_CODEC <- "uncompressed"   # R arrow's spelling
+# Synthesis arm (R/arm.R). The non-proper arm writes to its own folder. Its
+# seeds start 50000 places into each replicate's block of 100000 seeds (see
+# syn_seed in the worker). So the two arms never share a seed while m <= 50000.
+source(file.path(REPO, "R", "arm.R"))
+arm_dir         <- if (ARM_PROPER) "synthetic" else "synthetic_nonproper"
+arm_seed_offset <- if (ARM_PROPER) 0L else 50000L
+if (m_syn > 50000L) {
+  stop("m = ", m_syn, " exceeds 50000: the two arms would share seeds", call. = FALSE)
+}
+cat(sprintf("[INFO] arm:       %s (proper = %s, seed offset %d)\n",
+            ARM, ARM_PROPER, arm_seed_offset))
+
+source(file.path(REPO, "R", "common.R"))
+PARQUET_CODEC <- parquet_codec()               # R/common.R
+lock_collation()                               # the seeds depend on sort order
 cat(sprintf("[INFO] parquet codec: %s\n", PARQUET_CODEC))
 
 cat(sprintf("[INFO] repo:      %s\n", REPO))
@@ -73,21 +79,22 @@ cat(sprintf("[INFO] Synthetic reps per OD rep: %d (method = cart)\n", m_syn))
 # 3. Discover OD files
 # ------------------------------------------------------------------------------
 input_dir  <- file.path(DATA_ROOT, "data", "original")
-output_dir <- file.path(DATA_ROOT, "data", "synthetic")
+output_dir <- file.path(DATA_ROOT, "data", arm_dir)
 dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
 
 od_files <- sort(list.files(input_dir, pattern = "^OD_.*\\.parquet$", full.names = TRUE))
 if (length(od_files) == 0) {
   stop("[ERROR] No OD parquet files found in: ", input_dir,
-       "\n        Run 01_generate_original_data.R first.")
+       "\n        Run R/generate_original.R first.")
 }
+check_order(od_files, file.path(REPO, "results", "scenario_index.csv"))   # R/common.R
 
 # Each OD file generates m_syn SD files
 total_tasks <- length(od_files) * m_syn
 cat(sprintf("[INFO] Found %d OD file(s) x %d syn reps = %d SD file(s) to generate.\n",
             length(od_files), m_syn, total_tasks))
 
-# 4. Build Atomic Task Queue
+# 4. Build the task queue: one .rds file per (OD file, draw) in todo_dir
 # ------------------------------------------------------------------------------
 # Worker processes. Override with SYNTHCLUST_WORKERS to match your machine;
 # see "Adapting the parallelism to your hardware" in the README.
@@ -115,7 +122,7 @@ for (od_path in shuffled_od) {
 cat(sprintf("[INFO] Dynamic Queue built. %d tasks ready for %d cores.\n\n",
             total_tasks, NUM_CORES))
 
-# 5. Generate Independent Worker Script
+# 5. Write the worker script
 # ------------------------------------------------------------------------------
 worker_script <- file.path(tempdir(), "sd_clust_worker.R")
 worker_code <- c(
@@ -139,19 +146,22 @@ worker_code <- c(
   sprintf("config <- fromJSON('%s')", config_path),
   "base_seed <- config$simulation$random_seed_base",
   sprintf("output_dir <- '%s'", output_dir),
+  sprintf("arm_proper <- %s", ARM_PROPER),
+  sprintf("arm_seed_offset <- %dL", arm_seed_offset),
   "",
+  sprintf("source('%s')", file.path(REPO, "R", "common.R")),
+  "lock_collation()",
   sprintf("full_od_files <- sort(list.files('%s',", input_dir),
   "                                  pattern = '^OD_.*[.]parquet$', full.names = TRUE))",
   "",
   "results <- list()",
   "writeLines('READY', progress_file)",
   "",
-  "# WORK STEALING LOOP",
+  "# Work-stealing loop: claim a task by moving its file from todo_dir to",
+  "# doing_dir. file.rename() succeeds for only one worker.",
   "#",
-  "# The queue is scanned in batches. Listing the whole todo directory on every",
-  "# iteration costs O(queue size) per task: at 144,000 tasks a single listing is",
-  "# ~36 ms, so 144,000 iterations spend over an hour just enumerating files.",
-  "# Fetching a block of candidates and working through it amortises that away.",
+  "# The queue is listed in batches of 200. One listing of 144,000 task files",
+  "# takes ~36 ms, so a listing per task would cost over an hour in total.",
   "batch <- character(0)",
   "repeat {",
   "  if (!length(batch)) {",
@@ -198,16 +208,16 @@ worker_code <- c(
   "        od_rep <- od_full[od_full$rep == r, ]",
   "        od_rep$rep <- NULL",
   "",
-  "        # Stride must exceed the largest intended m. At the original",
-  "        # 10000/100 stride, m > 100 made syn_idx overrun into the next",
-  "        # replicate's range: rep 1 draw 200 and rep 2 draw 100 collided.",
-  "        # 100000 slots per replicate, 10^7 per scenario, supports m <= 99999.",
-  "        syn_seed <- base_seed + (global_idx * 10000000L) + (r * 100000L) + syn_idx",
+  "        # Seed layout: 10^7 seeds per scenario, 100000 per replicate. The",
+  "        # proper arm uses slots 1..m, the non-proper arm 50001..50000+m.",
+  "        # With m <= 50000 no two (scenario, replicate, arm, draw) share a seed.",
+  "        syn_seed <- base_seed + (global_idx * 10000000L) + (r * 100000L) +",
+  "          arm_seed_offset + syn_idx",
   "",
   "        invisible(capture.output({",
   "          syn_obj <- suppressMessages(suppressWarnings(",
   "            syn(od_rep, method = 'cart', m = 1, seed = syn_seed,",
-  "                print.flag = FALSE, proper = TRUE, cart.minbucket = 10)",
+  "                print.flag = FALSE, proper = arm_proper, cart.minbucket = 10)",
   "          ))",
   "        }))",
   "        sd <- syn_obj$syn",
@@ -216,10 +226,10 @@ worker_code <- c(
   "      }",
   "",
   "      combined <- do.call(rbind, sd_list)",
-  "      # Write to a temporary and rename. rename() is atomic within a",
-  "      # filesystem, so the final path never exists in a half-written state.",
-  "      # Without this, killing the run mid-write leaves a truncated parquet",
-  "      # that the resume check (file.exists) would accept and skip forever.",
+  "      # Write to a temporary file, then rename. rename() is atomic within a",
+  "      # filesystem, so the final path never holds a half-written file. A",
+  "      # killed run thus never leaves a truncated parquet that the resume",
+  "      # check (file.exists) would accept as finished.",
   "      tmp_out <- paste0(out_path, '.tmp', Sys.getpid())",
   sprintf("      write_parquet(combined, tmp_out, compression = '%s')", PARQUET_CODEC),
   "      if (!file.rename(tmp_out, out_path)) {",
@@ -254,11 +264,11 @@ for (i in seq_len(NUM_CORES)) {
   writeLines("STARTING", progress_files[i])
   if (file.exists(result_files[i])) file.remove(result_files[i])
 
-  system2("Rscript", args = c(worker_script, progress_files[i], result_files[i],
+  system2(file.path(R.home("bin"), "Rscript"), args = c(worker_script, progress_files[i], result_files[i],
                                todo_dir, doing_dir), wait = FALSE)
 }
 
-# 7. Live Unified Progress Display
+# 7. Show live progress until every worker has written its result file
 # ------------------------------------------------------------------------------
 BAR_WIDTH <- 40L
 
@@ -349,3 +359,4 @@ if (count == 0L && skipped > 0L) {
   cat("       To regenerate: move the directory aside first, e.g.\n")
   cat(sprintf("         mv %s %s_old\n", output_dir, output_dir))
 }
+if (errors > 0L) quit(status = 1)

@@ -1,23 +1,30 @@
 """
-Purpose: Partition-level agreement (ARI) between original and synthetic data without
-         record matching, for every original dataset of the simulation, with its
-         bootstrap null. Supplementary analysis requested by the co-authors (Oct 2026).
-Usage:   PYTHONPATH=src python -m synthclust.ari_null run --workers 20
+Purpose: Partition agreement (ARI) between original and synthetic data, for every
+         original dataset of the simulation, with its bootstrap null. No matching of
+         original and synthetic records is needed.
+Usage:   PYTHONPATH=src python -m synthclust.ari_null run [--workers N] [--limit N]
          PYTHONPATH=src python -m synthclust.ari_null summarize
          PYTHONPATH=src python -m synthclust.ari_null table
 
-Definition (Dudoit & Fridlyand 2002; Tibshirani & Walther 2005 use the same transfer):
+Definition (the transfer step of Dudoit & Fridlyand 2002 and Tibshirani & Walther 2005):
   L_R  = partition of the original dataset X_R by algorithm a at the planted k
   L_S  = each point of X_R assigned to the nearest cluster mean of the partition of
          the synthetic dataset X_S by a at the same k
-  ARI  = adjusted Rand index between L_R and L_S, on the same N original points.
-No correspondence between original and synthetic records is needed, and ARI is
-invariant to how the clusters are labelled. ARI0 is the same quantity with X_S
-replaced by a bootstrap resample of X_R, using the resamples of bootstrap_null.py
-(seed [20260929, s, r, b]). "ceiling" is ARI between L_R and the assignment of X_R to
-its own cluster means: 1 for k-means, below 1 for Ward.
+  ARI  = adjusted Rand index between L_R and L_S, on the same N original points
+         (agreement of two partitions, corrected for chance; 1 = the same partition).
+ARI does not depend on how the clusters are labelled. ARI0 is the same quantity
+with X_S replaced by a bootstrap resample of X_R. It uses the same resamples as
+bootstrap_null.py (seed [20260929, s, r, b], b = 0..B-1). "ceiling" is the ARI
+between L_R and the assignment of X_R to its own cluster means. It is 1 for
+k-means; for Ward it can be below 1, because a Ward cluster need not hold exactly
+the points nearest to its mean.
 Outputs: results/ari_pairs.parquet (one row per original-synthetic pair),
-         results/ari_boot.parquet, results/ari_summary.json
+         results/ari_boot.parquet (one row per original dataset and resample),
+         results/ari_summary.json (summarize), manuscript/tables/tabS_ari.tex (table).
+Reads:   data/original/OD_*.parquet and data/synthetic/SD_cart_*.parquet (run);
+         the two parquet tables above (summarize); ari_summary.json (table).
+Shards:  run keeps one shard per (scenario, replicate) unit, so a killed run resumes.
+summarize copies the Purpose, Usage and Definition text into ari_summary.json.
 """
 import os
 for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
@@ -30,7 +37,7 @@ from sklearn.metrics import adjusted_rand_score
 from synthclust import recompute_metrics as rm
 from synthclust import bootstrap_null as bn
 from synthclust.checkpoint import ScenarioStore
-from synthclust.paths import RESULTS_DIR
+from synthclust.paths import RESULTS_DIR, WORKERS, main_arm_only
 
 PAIRS_OUT = RESULTS_DIR / "ari_pairs.parquet"
 BOOT_OUT = RESULTS_DIR / "ari_boot.parquet"
@@ -39,11 +46,13 @@ B = 30
 
 
 def nearest(Xr, X, lab, k):
+    """Index of the nearest cluster mean of partition `lab` of X, for each row of Xr."""
     cen = np.array([X[lab == j].mean(axis=0) for j in range(k) if np.any(lab == j)])
     return ((Xr[:, None, :] - cen[None, :, :]) ** 2).sum(axis=2).argmin(axis=1)
 
 
-def unit(u):
+def unit(u, draws=None, bs=None):
+    """Pairs and bootstrap rows of one unit; defaults: all m draws, resamples 0..B-1."""
     s, p, k, rho, sep, dist, rep = u
     tag, feats, sc, Xr, _ = bn.load_original(p, k, rho, sep, dist, rep)
     base = dict(p=p, k=k, rho=rho, sep=sep, distribution=dist, rep=rep)
@@ -52,7 +61,7 @@ def unit(u):
         ref[a] = rm.fit(Xr, k, a)
         ceil[a] = adjusted_rand_score(ref[a], nearest(Xr, Xr, ref[a], k))
     pairs = []
-    for m in range(1, rm.N_SYN + 1):
+    for m in (range(1, rm.N_SYN + 1) if draws is None else draws):
         Sr = pd.read_parquet(os.path.join(rm.SD, f"SD_cart_{tag}_syn{m}.parquet"),
                              columns=feats + ["rep"])
         Xs = sc.transform(Sr.loc[Sr["rep"] == rep, feats].values)
@@ -62,7 +71,7 @@ def unit(u):
         pairs.append(rec)
     boot = []
     N = Xr.shape[0]
-    for b in range(B):
+    for b in (range(B) if bs is None else bs):
         idx = np.random.default_rng([bn.BASE_SEED, s, rep, b]).integers(0, N, N)
         Xb = Xr[idx]
         rec = dict(base, b=b)
@@ -97,6 +106,7 @@ def run(args):
     Q = sb.load_all().sort_values(bn.KEYS + ["b"]).reset_index(drop=True)
     assert len(P) == len(units) * rm.N_SYN and len(Q) == len(units) * B, (P.shape, Q.shape)
     P.to_parquet(PAIRS_OUT, index=False); Q.to_parquet(BOOT_OUT, index=False)
+    sp.discard(); sb.discard()
     print("[ari] wrote", PAIRS_OUT, P.shape, BOOT_OUT, Q.shape, flush=True)
 
 
@@ -130,6 +140,7 @@ def summarize(args):
 
 def table(args):
     """Supplementary table from ari_summary.json -> manuscript/tables/tabS_ari.tex."""
+    main_arm_only("ari_null table")
     A = json.load(open(SUMM_OUT))
     W = A["wilcoxon_144_scenario_means"]
     f3 = lambda x: (f"{x:.3f}" if round(x, 3) != 0 else "0.000").replace("-", "$-$")
@@ -162,8 +173,9 @@ def table(args):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("stage", choices=["run", "summarize", "table"])
-    ap.add_argument("--workers", type=int, default=20)
-    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--workers", type=int, default=WORKERS, help="worker processes (run stage)")
+    ap.add_argument("--limit", type=int, default=0,
+                    help="first N units only, for testing; the merged tables are not written")
     a = ap.parse_args()
     {"run": run, "summarize": summarize, "table": table}[a.stage](a)
 

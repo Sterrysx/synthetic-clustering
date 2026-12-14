@@ -1,18 +1,29 @@
-"""Regenerate the manuscript figures (v5).
+"""Draw the manuscript figures from stored results.
 
-v5 changes (co-author decisions on the proposal report, items MI4, MA2-MA4 and
-JoC checklist item 16):
-  * every figure is drawn at the JoC maximum width of 4.8 in, with all text >= 7 pt;
-  * Figs 1-2: axis ticks shown, no title baked into the image (the caption carries
-    it), panels lettered (a)-(f); replicate 1 and synthetic draw 1 are shown;
-  * Figs 3 and 6: categorical separation axis (the levels 0.1, 2, 6, 10 are not
-    equally spaced) and the fixed candidate range {2,...,8};
-  * Fig 6: 2 x 2 layout (rows: planted k / original k-hat; columns: Normal / Gamma),
+Usage:  PYTHONPATH=src python -m synthclust.make_figures     (or: uv run make-figures)
+        Runs on the main (proper) arm only.
+
+Reads   data/original and data/synthetic (one scenario, for Figs 1-2),
+        results/khat_fidelity_full.parquet, results/relative_metrics.parquet,
+        results/bootstrap_null.parquet, results/bootstrap_summary.json,
+        results/scaling_timings.json
+Writes  manuscript/figures/<name>.pdf and .png for fig_normal, fig_gamma (Figs 1-2),
+        fig_recovery (Fig 3), fig_fidelity (Fig 4), fig_distribution (Fig 5),
+        figS_heatmap (Fig S1), figS_scaling (Fig S2), fig_balance (Fig S3)
+
+Every figure is at most 4.8 in wide (the journal's maximum) and all its text is
+at least 7 pt; check_fonts() stops with an error otherwise. Panels are lettered
+(a), (b), ...; Fig S1 names its panels by method instead.
+  * Figs 1-2: replicate 1 and synthetic draw 1 of one scenario (p = 2, k = 2,
+    sigma = 2), with axis ticks and no title inside the image (the caption
+    carries it);
+  * Figs 3 and 5: separation drawn as a categorical axis (the levels 0.1, 2, 6, 10
+    are not equally spaced), candidate range {2,...,8};
+  * Fig 5: 2 x 2 layout (rows: planted k / original k-hat; columns: Normal / Gamma),
     with the original-data recovery beside RR and the bootstrap null AG0 beside AG;
-  * Figs 4-5: bootstrap floor (30 resamples of each original dataset, no CART step)
-    drawn beside the observed values; Fig 4 adds the scale-free metrics MCD_sd and RVD;
-  * Fig S1 (heatmap) under the fixed range; Fig S2 (strong scaling) redrawn at 4.8 in
-    from results/scaling_timings.json.
+  * Figs 4 and S3: the bootstrap floor (30 resamples of each original dataset, no
+    CART step) beside the observed values; Fig 4 also shows the scale-free metrics
+    MCD_sd and RVD.
 
 Bands and error bars are mean +/- 1.96 SE of the scenario-level means. They
 describe the spread across the design cells, not sampling uncertainty.
@@ -32,11 +43,11 @@ from sklearn.preprocessing import StandardScaler
 from scipy.optimize import linear_sum_assignment
 
 from synthclust.paths import (ORIGINAL_DIR, SYNTHETIC_DIR, FIDELITY_RESULTS,
-                              RESULTS_DIR, FIGURES_DIR, require)
+                              RESULTS_DIR, FIGURES_DIR, main_arm_only, require)
 OUT = str(FIGURES_DIR)
 os.makedirs(OUT, exist_ok=True)
 
-WIDTH = 4.8                       # JoC maximum figure width (in)
+WIDTH = 4.8                       # journal's maximum figure width (in)
 FS_BASE, FS_SMALL = 8, 7          # size ladder: labels 8 pt, ticks/legend/annotations 7 pt
 BLUE, RED = "#3B6FB6", "#C0392B"
 GREY = "#8A8A8A"
@@ -57,7 +68,7 @@ def style():
 
 
 def save(fig, stem):
-    fig.savefig(f"{OUT}/{stem}.pdf", bbox_inches="tight")
+    fig.savefig(f"{OUT}/{stem}.pdf", bbox_inches="tight", metadata={"CreationDate": None})
     fig.savefig(f"{OUT}/{stem}.png", dpi=400, bbox_inches="tight")
     check_fonts(fig, stem)
     plt.close(fig)
@@ -203,6 +214,7 @@ def floor_table(boot):
 
 
 def check_floor(fl, bs):
+    """Formula anchor: the floor means drawn must equal those in bootstrap_summary.json."""
     o = bs["item2_geometric_floor"]["overall"]
     o3 = bs["item3_scale_free"]["overall"]
     for m in ("mcd", "mvd", "dgini"):
@@ -250,7 +262,7 @@ def fig_fidelity_bands(rel, fl):
     save(fig, "fig_fidelity")
 
 
-# ------------------------------------------------------------------ Fig 5
+# ------------------------------------------------------------------ Fig S3
 def fig_gini_mvd(rel, fl):
     """Bars: observed; hatched inner bar: bootstrap floor (the solid part above it is the excess)."""
     fig, axes = plt.subplots(1, 2, figsize=(WIDTH, 2.4))
@@ -281,7 +293,7 @@ def fig_gini_mvd(rel, fl):
     save(fig, "fig_balance")
 
 
-# ------------------------------------------------------------------ Fig 6
+# ------------------------------------------------------------------ Fig 5
 def fig_distribution(d, boot):
     """Rows: planted k (RR, with original-data recovery) / original k-hat (AG, with AG0).
     Columns: Normal / Gamma. Fixed candidate range."""
@@ -385,6 +397,7 @@ def fig_scaling_supp():
 
 
 def main():
+    main_arm_only("make_figures")
     style()
     FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     d = pd.read_parquet(str(require(FIDELITY_RESULTS)))

@@ -14,7 +14,6 @@ Run from `manuscript/`. The finished PDFs are copied to `manuscript/submission/`
 | `./build_submission.sh suppblind` | `submission/supplementary_blind.pdf` | the supplementary material, same layout and anonymisation |
 | `./build_submission.sh title` | `submission/title_page.pdf` | separate, non-anonymous title page: five authors and affiliations, abstract, corresponding-author and Declarations placeholders (red `TO COMPLETE`) |
 | `./build_submission.sh named` | `submission/main_named.pdf`, `submission/supplementary_named.pdf` | named version in the normal sn-jnl layout, for circulating to the co-authors |
-| `./build_submission.sh diff` | `submission/main_diff_v4_v5.pdf` | latexdiff of `_backup_v4/main.tex` (v4) against `main.tex` (v5), named layout |
 | `./build_submission.sh check` | (stdout) | PDF Info dictionary of the blind PDFs and a page-by-page search for identifying strings |
 | `./build_submission.sh all` | all of the above | |
 
@@ -70,5 +69,4 @@ reason.
 | `cover_letter.md`, `cover_letter.pdf` | cover letter with the v5 findings; administrative placeholders remain in `[[...]]` |
 | `CHECKLIST.md` | JoC requirements with source quotes and status against the v5 blind build |
 | `verify_numbers.py`, `VERIFICATION.md` | independent recomputation of every number in the abstract, Sections 3-5 and all tables from the stored parquet files, and its report |
-| `supplementary_header_blind.tex`, `make_test_copies.py`, `build_joc.sh`, `test/` | **superseded** v4-era test copies (generated from the v4 text); kept for reference only |
 | `joc_guidelines.txt` | plain-text extract of the JoC submission guidelines (fetched 2026-09-29) |

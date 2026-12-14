@@ -1,17 +1,23 @@
 """Build the supplementary k-hat agreement table (Table S1) from the fidelity results.
 
-Rows are k-hat recovered from the original data, columns k-hat from the synthetic
-data, cells percentages of all comparisons at that separation. Estimates of five
-or more groups are pooled for display, but the agreement column is computed on
+Usage:
+    uv run make-supp-table
+
+Reads:  results/khat_fidelity_full.parquet (from `uv run recompute-metrics`).
+Writes: manuscript/supp_table.tex (a LaTeX tabular). Runs on the proper arm only.
+
+Rows are k-hat from the original data, columns k-hat from the synthetic data.
+Cells are percentages of all comparisons at that separation. Estimates of five
+or more groups are pooled for display, but the agreement column uses the
 unpooled values.
 
-CONV selects the k_max convention: "full" (fixed 2..8, symmetric for both data
-sources -- what the table uses) or "capped" (min(k+3, 8), the per-scenario rule
-the main-text recovery rates use). See REVISION_NOTES.md section 5.6.
+CONV selects the k-hat convention: "full" (fixed range 2..8 for both data
+sources, as in the main text; the table uses it) or "capped"
+(2..min(k+3, 8), the range of the supplementary sensitivity analysis).
 """
 import pandas as pd
 
-from synthclust.paths import FIDELITY_RESULTS, REPO, require
+from synthclust.paths import FIDELITY_RESULTS, REPO, main_arm_only, require
 
 CONV = "full"
 SEPS = [0.1, 2, 6, 10]
@@ -47,6 +53,7 @@ def build(conv: str = CONV) -> str:
 
 
 def main():
+    main_arm_only("make_supp_table")
     dest = REPO / "manuscript" / "supp_table.tex"
     dest.write_text(build())
     print(f"wrote {dest}")
