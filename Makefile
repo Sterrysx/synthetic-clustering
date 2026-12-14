@@ -23,7 +23,9 @@ SHELL      := /bin/bash
 .DELETE_ON_ERROR:
 
 REPO       := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))
-DATA_ROOT  ?= $(REPO)
+# Where data/ lives. The R and Python code read SYNTHCLUST_DATA, so it is exported.
+DATA_ROOT  ?= $(or $(SYNTHCLUST_DATA),$(REPO))
+export SYNTHCLUST_DATA := $(DATA_ROOT)
 UV         ?= uv
 RSCRIPT    ?= Rscript
 
@@ -46,6 +48,11 @@ MAIN_PDF     := $(MANUSCRIPT)/main.pdf
 M      := $(shell python3 -c "import json;print(json.load(open('$(REPO)/config.json'))['simulation']['m'])")
 N_OD   := 144
 N_SD   := $(shell echo $$(( $(N_OD) * $(M) )) )
+
+# count <dir> <pattern>: finished data files only (not .tmp files); 0 when <dir> is absent.
+count = find $(1) -maxdepth 1 -name '$(2)' 2>/dev/null | wc -l || true
+N_OD_NOW = $(call count,$(OD_DIR),OD_*.parquet)
+N_SD_NOW = $(call count,$(SD_DIR),SD_*.parquet)
 
 .PHONY: all help watch setup original synthetic cluster metrics figures manuscript \
         verify test check-same status clean-results clean-data distclean
@@ -77,7 +84,7 @@ help:
 	@echo "  test         run the resume/checkpoint regression tests"
 	@echo "  status       what exists now"
 	@echo "  clean-results  delete derived results, keep the datasets"
-	@echo "  clean-data     delete the generated datasets"
+	@echo "  clean-data     delete the synthetic datasets"
 	@echo
 	@echo "Current: m = $(M), expecting $(N_OD) OD and $(N_SD) SD files"
 	@echo "Codec:   $(SYNTHCLUST_PARQUET_CODEC)"
@@ -92,10 +99,10 @@ setup:
 	$(UV) sync
 
 # ---- data -------------------------------------------------------------------
-# Guarded on the LAST expected file rather than the directory, so an interrupted
-# synthesis is not mistaken for a finished one.
+# Guarded on the count of finished files, so an interrupted synthesis is not
+# mistaken for a finished one.
 original: setup
-	@n=$$(ls $(OD_DIR) 2>/dev/null | wc -l); \
+	@n=$$($(N_OD_NOW)); \
 	if [ "$$n" -eq "$(N_OD)" ]; then \
 	  echo "==> original data present ($$n files), skipping"; \
 	else \
@@ -104,7 +111,7 @@ original: setup
 	fi
 
 synthetic: original
-	@n=$$(ls $(SD_DIR) 2>/dev/null | wc -l); \
+	@n=$$($(N_SD_NOW)); \
 	if [ "$$n" -eq "$(N_SD)" ]; then \
 	  echo "==> synthetic data complete ($$n files), skipping"; \
 	else \
@@ -120,7 +127,7 @@ synthetic: original
 STAMP := $(RESULTS)/.design-m$(M)
 
 $(STAMP): | synthetic
-	@n=$$(ls $(SD_DIR) 2>/dev/null | wc -l); \
+	@n=$$($(N_SD_NOW)); \
 	if [ "$$n" -ne "$(N_SD)" ]; then \
 	  echo "synthetic data incomplete ($$n/$(N_SD)); not stamping" >&2; exit 1; \
 	fi
@@ -167,8 +174,8 @@ check-same:
 
 status:
 	@printf "  %-26s %s\n" "config m"        "$(M)"
-	@printf "  %-26s %s / %s\n" "original files" "$$(ls $(OD_DIR) 2>/dev/null | wc -l)" "$(N_OD)"
-	@printf "  %-26s %s / %s\n" "synthetic files" "$$(ls $(SD_DIR) 2>/dev/null | wc -l)" "$(N_SD)"
+	@printf "  %-26s %s / %s\n" "original files" "$$($(N_OD_NOW))" "$(N_OD)"
+	@printf "  %-26s %s / %s\n" "synthetic files" "$$($(N_SD_NOW))" "$(N_SD)"
 	@for f in $(CLUSTER_OUT) $(FIDELITY_OUT) $(MAIN_PDF); do \
 	  if [ -f "$$f" ]; then s=$$(date -r "$$f" '+%Y-%m-%d %H:%M'); else s="ABSENT"; fi; \
 	  printf "  %-26s %s\n" "$$(basename $$f)" "$$s"; \
@@ -182,10 +189,12 @@ clean-results:
 	rm -f $(MANUSCRIPT)/figures/*.pdf $(MANUSCRIPT)/figures/*.png $(SUPP_TABLE)
 	@echo "Derived results removed. Datasets kept. *_m100.* backups kept."
 
+# The original data is kept: it takes seconds to make, but on another LAPACK
+# build 24 files differ in the last digit, and the synthesis starts from them.
 clean-data:
-	@echo "This deletes $(N_SD) synthetic and $(N_OD) original files (hours to regenerate)."
+	@echo "This deletes $(N_SD) synthetic files (hours to regenerate)."
 	@read -p "Type yes to continue: " a; [ "$$a" = yes ]
-	rm -f $(SD_DIR)/*.parquet $(OD_DIR)/*.parquet
+	find $(SD_DIR) -maxdepth 1 -name 'SD_*.parquet' -delete
 
 distclean: clean-results
 	rm -rf $(REPO)/.venv $(MANUSCRIPT)/*.aux $(MANUSCRIPT)/*.log \
