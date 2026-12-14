@@ -57,7 +57,7 @@ N_SD_NOW = $(call count,$(SD_DIR),SD_*.parquet)
 .PHONY: all help watch setup original synthetic cluster metrics figures manuscript \
         verify test check-same status clean-results clean-data distclean
 
-# scripts/pipeline.py owns the run: it declares "phase i/7", polls each stage's
+# scripts/pipeline.py owns the run: it declares "phase i/N", polls each stage's
 # progress off disk to show an ETA, logs stage output under results/logs/, and
 # resumes wherever a kill left off. The per-stage targets below still work on their
 # own for running one stage by hand.
@@ -71,7 +71,7 @@ watch:
 
 help:
 	@echo "Targets:"
-	@echo "  all          all 7 phases, with progress + ETA (scripts/pipeline.py)"
+	@echo "  all          every phase, data to PDFs, with progress + ETA (scripts/pipeline.py)"
 	@echo "  watch        read-only phase view; attach any time, any terminal"
 	@echo "  setup        install R packages, check arrow has the needed codec"
 	@echo "  original     generate the $(N_OD) original datasets"

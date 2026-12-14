@@ -1,5 +1,6 @@
 """
-Purpose: Drive the 7-phase pipeline with per-phase progress + ETA, resumable at any point.
+Purpose: Drive the whole study, from the R data to the PDFs, with per-phase progress
+         and ETA, resumable at any point.
 Usage:   uv run python scripts/pipeline.py [--watch] [--from N]
 Author:  Oriol Farrés
 Date:    2026-07-30
@@ -58,10 +59,16 @@ N_OD   = 144
 N_SD   = N_OD * M
 N_UNIT = N_OD * _cfg["n"]                 # metrics unit = (scenario, replicate)
 STAMP  = RESULTS_DIR / f".design-m{M}"
-FIG_STEMS = ("fig_fidelity", "fig_recovery", "figS_heatmap", "fig_distribution",
-             "fig_balance", "fig_normal", "fig_gamma")
-N_FIG  = 2 * len(FIG_STEMS) + 1           # pdf + png each, plus supp_table.tex
-_STAGE = {4: "clustering", 5: "metrics"}  # phases whose progress is shard-backed
+CASE   = REPO / "scripts" / "case_study"
+CASE_OUT = RESULTS_DIR / "case_study"
+ORDERS = ("glucose-sspg-insulin", "insulin-glucose-sspg", "insulin-sspg-glucose",
+          "sspg-glucose-insulin", "sspg-insulin-glucose")
+OUT    = {n: RESULTS_DIR / f"{n}.parquet" for n in
+          ("bootstrap_null", "relative_metrics", "ari_pairs", "ari_boot")}
+TABLE_INPUTS  = [FIDELITY_RESULTS, *OUT.values(), CASE_OUT / "diabetes_summary.json"]
+TABLE_OUTPUTS = [RESULTS_DIR / "v5_extra_numbers.json", FIGURES_DIR / "fig_fidelity.pdf",
+                 MANU / "tables" / "tabS_n50.tex", FIGURES_DIR / "fig_diabetes.pdf",
+                 MANU / "supp_table.tex"]
 
 
 # ── Probes ───────────────────────────────────────────────────────────────────
@@ -81,14 +88,24 @@ def _fresh(out: Path, src: Path) -> bool:
     return out.exists() and src.exists() and out.stat().st_mtime >= src.stat().st_mtime
 
 
-def _figs() -> int:
-    n = sum((FIGURES_DIR / f"{s}{e}").exists()
-            for s in FIG_STEMS for e in (".pdf", ".png"))
-    return n + (MANU / "supp_table.tex").exists()
+def _newer(outs: list, ins: list) -> bool:
+    """True when every output exists and none is older than any existing input."""
+    if not all(o.exists() for o in outs):
+        return False
+    src = [p.stat().st_mtime for p in ins if p.exists()]
+    return not src or min(o.stat().st_mtime for o in outs) >= max(src)
 
 
-def _pdfs() -> int:
-    return sum((MANU / f"{d}.pdf").exists() for d in ("main", "supplementary"))
+def _stamp() -> None:
+    """Record that the datasets are complete for this m (see Makefile: STAMP)."""
+    if _n(SYNTHETIC_DIR) >= N_SD and not STAMP.exists():
+        for old in RESULTS_DIR.glob(".design-m*"):
+            old.unlink()
+        STAMP.touch()
+
+
+def py(*args) -> list:
+    return [str(BIN / "python"), *map(str, args)]
 
 
 # ── Phase table ──────────────────────────────────────────────────────────────
@@ -101,6 +118,14 @@ class Phase(NamedTuple):
     count:  Callable[[], int]
     done:   Callable[[], bool]
     always: bool = False                  # run even when done() (idempotent setup)
+    shards: Optional[str] = None          # checkpoint stage, for --watch's rate
+    after:  Optional[Callable[[], None]] = None   # run once the phase is done
+
+
+def _units(stage: str, title: str, cmd: list, out: list) -> Phase:
+    """A checkpointed stage over the 720 (scenario, replicate) units."""
+    return Phase(title, "units", [cmd], N_UNIT, lambda: _shards(stage),
+                 lambda: _newer(out, [STAMP]), shards=stage)
 
 
 PHASES = [
@@ -112,23 +137,45 @@ PHASES = [
     Phase("Original data", "files", [["Rscript", str(REPO / "R/generate_original.R")]],
           N_OD, lambda: _n(ORIGINAL_DIR), lambda: _n(ORIGINAL_DIR) >= N_OD),
     Phase("Synthetic data", "files", [["Rscript", str(REPO / "R/generate_synthetic.R")]],
-          N_SD, lambda: _n(SYNTHETIC_DIR), lambda: _n(SYNTHETIC_DIR) >= N_SD),
+          N_SD, lambda: _n(SYNTHETIC_DIR), lambda: _n(SYNTHETIC_DIR) >= N_SD,
+          after=_stamp),
+    # Recovery rates with the per-scenario candidate range; only the timing of
+    # this stage is reported (Table S9), no later phase reads its output.
     Phase("Clustering", "scenarios", [[str(BIN / "run-clustering")]],
           N_OD, lambda: _shards("clustering"),
-          lambda: _fresh(CLUSTERING_RESULTS, STAMP)),
-    Phase("Fidelity metrics", "units", [[str(BIN / "recompute-metrics")]],
-          N_UNIT, lambda: _shards("metrics"),
-          lambda: _fresh(FIDELITY_RESULTS, CLUSTERING_RESULTS)),
-    Phase("Figures", "files",
-          [[str(BIN / "make-supp-table")], [str(BIN / "make-figures")]],
-          N_FIG, _figs,
-          lambda: _figs() >= N_FIG and _fresh(FIGURES_DIR / "fig_fidelity.pdf",
-                                              FIDELITY_RESULTS)),
+          lambda: _newer([CLUSTERING_RESULTS], [STAMP]), shards="clustering"),
+    _units("metrics", "Fidelity metrics", [str(BIN / "recompute-metrics")],
+           [FIDELITY_RESULTS]),
+    _units("bootstrap_null", "Bootstrap floor",
+           py("-m", "synthclust.bootstrap_null", "boot"), [OUT["bootstrap_null"]]),
+    _units("relative_metrics", "Scale-free metrics",
+           py("-m", "synthclust.bootstrap_null", "relative"), [OUT["relative_metrics"]]),
+    _units("ari_pairs", "Partition agreement (ARI)",
+           py("-m", "synthclust.ari_null", "run"), [OUT["ari_pairs"], OUT["ari_boot"]]),
+    Phase("Case study", "",
+          [["Rscript", str(CASE / "diabetes_synth.R")],
+           ["Rscript", str(CASE / "diabetes_orders.R")],
+           py(CASE / "diabetes_analysis.py")]
+          + [py(CASE / "diabetes_analysis.py", "--synth", f"diabetes_synthetic_{o}.csv",
+                "--tag", f"_{o}") for o in ORDERS],
+          None, lambda: 0,
+          lambda: all((CASE_OUT / f"diabetes_summary{t}.json").exists()
+                      for t in ("", *(f"_{o}" for o in ORDERS)))),
+    Phase("Tables and figures", "",
+          [py("-m", "synthclust.bootstrap_null", "summarize"),
+           py("-m", "synthclust.bootstrap_null", "tables"),
+           py("-m", "synthclust.ari_null", "summarize"),
+           py("-m", "synthclust.ari_null", "table"),
+           py("-m", "synthclust.v5_tables"),
+           [str(BIN / "make-supp-table")], [str(BIN / "make-figures")],
+           py(REPO / "scripts/checks_v5/n50_table.py"),
+           py(CASE / "diabetes_table.py"), py(CASE / "diabetes_orders_table.py"),
+           py(CASE / "diabetes_figure.py")],
+          None, lambda: 0, lambda: _newer(TABLE_OUTPUTS, TABLE_INPUTS)),
     Phase("Manuscript", "PDFs", [[str(MANU / "build.sh"), "main"],
                                  [str(MANU / "build.sh"), "supplementary"]],
-          2, _pdfs,
-          lambda: _pdfs() >= 2 and _fresh(MANU / "main.pdf",
-                                          FIGURES_DIR / "fig_fidelity.pdf")),
+          None, lambda: 0,
+          lambda: _newer([MANU / "main.pdf", MANU / "supplementary.pdf"], TABLE_OUTPUTS)),
 ]
 
 
@@ -323,7 +370,7 @@ def _shard_rate(stage: Optional[str]) -> Optional[float]:
 
 
 def _watch_eta(seen: dict, i: int, ph: Phase, n: int) -> str:
-    rate = _shard_rate(_STAGE.get(i))
+    rate = _shard_rate(ph.shards)
     if rate is None:
         t = time.time()
         t0, n0 = seen.setdefault(i, (t, n))
@@ -389,8 +436,10 @@ def main():
         if ph.done() and not ph.always:
             print_phase_header(f"{i}/{len(PHASES)}", ph.title)
             _CONSOLE.print(meta([("status", "[green]done[/] — skipping")]))
-            continue
-        run_phase(i, ph)
+        else:
+            run_phase(i, ph)
+        if ph.after:
+            ph.after()
 
     # 3. Summary
     _CONSOLE.print()
