@@ -48,7 +48,7 @@ N_OD   := 144
 N_SD   := $(shell echo $$(( $(N_OD) * $(M) )) )
 
 .PHONY: all help watch setup original synthetic cluster metrics figures manuscript \
-        verify test status clean-results clean-data distclean
+        verify test check-same status clean-results clean-data distclean
 
 # scripts/pipeline.py owns the run: it declares "phase i/7", polls each stage's
 # progress off disk to show an ETA, logs stage output under results/logs/, and
@@ -159,6 +159,11 @@ verify:
 
 test:
 	$(UV) run --extra dev python -m pytest tests/ -q
+
+# About 2 minutes: sampled rows, every rebuilt output and synthesis draw 1 must equal
+# the stored results. Run it after any code change and after a rerun.
+check-same:
+	PYTHONPATH=$(REPO)/src $(UV) run python -m synthclust.check_same
 
 status:
 	@printf "  %-26s %s\n" "config m"        "$(M)"
