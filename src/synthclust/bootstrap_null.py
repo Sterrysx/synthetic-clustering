@@ -5,7 +5,7 @@ Stages (run from the repository root; PYTHONPATH=src or an installed package):
 
     python -m synthclust.bootstrap_null boot     --B 30 --workers 16
     python -m synthclust.bootstrap_null relative --draws 1000 --workers 16
-    python -m synthclust.bootstrap_null summarize --reviewer-floor <floor.parquet>
+    python -m synthclust.bootstrap_null summarize
     python -m synthclust.bootstrap_null tables
 
 boot      For each of the 720 original datasets (144 scenarios x 5 replicates)
@@ -505,21 +505,6 @@ def summarize(args):
     item2["ratio_observed_to_floor_overall"] = {
         f"{m}_{a}": float(g2[f"{m}_{a}"].mean() / g2[f"floor_{m}_{a}"].mean())
         for m in mets for a in ALGOS}
-    if args.reviewer_floor and os.path.exists(args.reviewer_floor):
-        rv = pd.read_parquet(args.reviewer_floor)
-        mm = g2.merge(rv, on=KEYS)
-        cmp_ = {}
-        for m, rmn in (("mcd", "bmcd"), ("mvd", "bmvd"), ("dgini", "bdg")):
-            for a in ALGOS:
-                x, y = mm[f"floor_{m}_{a}"], mm[f"{rmn}_{a}"]
-                cmp_[f"{m}_{a}"] = dict(ours=float(x.mean()), reviewer=float(y.mean()),
-                                        ratio_ours_to_reviewer=float(x.mean() / y.mean()),
-                                        pearson_r_720=float(np.corrcoef(x, y)[0, 1]),
-                                        mean_abs_diff=float(np.abs(x - y).mean()))
-                cmp_[f"{m}_{a}"]["by_sep"] = {
-                    _lvl(s_): [float(x[mm.sep == s_].mean()), float(y[mm.sep == s_].mean())]
-                    for s_ in (0.1, 2, 6, 10)}
-        item2["reviewer_floor_comparison"] = cmp_
     S["item2_geometric_floor"] = item2
 
     # ---------------- item 3: scale-free metrics ----------------
@@ -692,15 +677,6 @@ def tables_md():
         for tn, w in T.items():
             wr.append(_wrow(f"{m}: {tn}", w))
     s += _tab(WH, wr)
-    if "reviewer_floor_comparison" in I:
-        rows = []
-        for k_, v in I["reviewer_floor_comparison"].items():
-            rows.append([k_, _f(v["ours"]), _f(v["reviewer"]), _f(v["ratio_ours_to_reviewer"]),
-                         _f(v["pearson_r_720"]), _f(v["mean_abs_diff"])] +
-                        [f"{_f(a_)} / {_f(b_)}" for a_, b_ in v["by_sep"].values()])
-        s += "Comparison with the reviewer's provisional floor (720 datasets):\n\n" + _tab(
-            ["metric", "ours", "reviewer", "ratio", "Pearson r", "mean |diff|",
-             "sep 0.1 ours/rev", "sep 2", "sep 6", "sep 10"], rows)
     out["item2"] = s
     # ---- item 3
     I = S["item3_scale_free"]
@@ -811,9 +787,6 @@ def main():
     ap.add_argument("--workers", type=int, default=16)
     ap.add_argument("--limit", type=int, default=0, help="first N units only (testing)")
     ap.add_argument("--restart", action="store_true")
-    ap.add_argument("--reviewer-floor", default="",
-                    help="optional parquet of a provisional floor (bmcd_*, bmvd_*, bdg_*) "
-                         "to compare against (summarize stage)")
     args = ap.parse_args()
     if args.stage == "boot":
         stage_boot(args)
