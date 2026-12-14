@@ -22,6 +22,7 @@ results/*/.partial_*/
 results/.design-m*
 # per-phase stage logs from scripts/pipeline.py
 results/logs/
+results/*/logs/
 # python
 .venv/
 __pycache__/
