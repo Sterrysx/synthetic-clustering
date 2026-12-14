@@ -1,7 +1,7 @@
 """
 Purpose: Fast check that the code still reproduces the stored results. Run it after any
          change to the code, and after a rerun, before trusting new numbers.
-Usage:   PYTHONPATH=src python -m synthclust.check_same                 all three parts
+Usage:   PYTHONPATH=src python -m synthclust.check_same                 all four parts
          PYTHONPATH=src python -m synthclust.check_same rows outputs    some parts
          SYNTHCLUST_ARM=nonproper ... check_same rows synthesis         the other arm
          Or: make check-same
@@ -19,6 +19,9 @@ Parts (about 2 minutes in all at 8 workers):
              date (or, failing that, drawn by
              pdftoppm and compared pixel by pixel), any other file byte by byte. Files that match are restored to
              the committed bytes. Proper arm only: it writes manuscript files.
+  original   Regenerate the 144 original datasets with R into a temporary folder.
+             Every file must equal the stored one to 1e-12 (24 correlated Normal
+             files differ in the last digit, about 4e-15, from the LAPACK build).
   synthesis  Regenerate draw 1 of all 144 scenarios with R into a temporary folder.
              Every file must equal the stored one value for value.
 
@@ -55,6 +58,7 @@ DRAWS = (1, rm.N_SYN // 2, rm.N_SYN)
 BOOTS = (0, an.B - 1)
 JSON_RTOL = 1e-9
 JSON_SKIP = {"_description", "seconds"}     # docstring text and run time, not results
+OD_ATOL = 1e-12
 
 # Each rebuilt output and the command that writes it, in dependency order.
 PY = [sys.executable]
@@ -197,22 +201,56 @@ def check_outputs(workers: int) -> list[str]:
 
 
 # ----------------------------------------------------------------------------
-# 3. synthesis
+# 3. original and synthesis: the R generators
 # ----------------------------------------------------------------------------
+def run_generator(t: Path, script: str, workers: int) -> str | None:
+    """Run R/<script> from a copy of R/ with m = 1, writing below t/root/data.
+    POST: None, or the error text when R exits with a failure."""
+    (t / "root" / "data").mkdir(parents=True, exist_ok=True)
+    shutil.copytree(REPO / "R", t / "repo" / "R", dirs_exist_ok=True)
+    cfg = json.loads(CONFIG.read_text())
+    cfg["simulation"]["m"] = 1
+    (t / "repo" / "config.json").write_text(json.dumps(cfg))
+    env = dict(os.environ, SYNTHCLUST_DATA=str(t / "root"), SYNTHCLUST_WORKERS=str(workers))
+    r = subprocess.run(["Rscript", str(t / "repo" / "R" / script)],
+                       env=env, capture_output=True, text=True)
+    return f"{script} failed:\n{r.stderr[-1500:]}" if r.returncode else None
+
+
+def check_original(workers: int) -> list[str]:
+    """The 144 original datasets, made again, equal the stored ones to OD_ATOL.
+    The correlated Normal scenarios go through an eigen decomposition, whose last
+    digit depends on the LAPACK build, so equality is to a tolerance."""
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        if err := run_generator(t, "generate_original.R", workers):
+            return [f"original: {err}"]
+        files = sorted((t / "root" / "data" / "original").glob("*.parquet"))
+        exact, bad = 0, []
+        for f in files:
+            a, b = pd.read_parquet(f), pd.read_parquet(ORIGINAL_DIR / f.name)
+            if a.equals(b):
+                exact += 1
+                continue
+            num = a.select_dtypes("number").columns
+            same = (list(a.columns) == list(b.columns) and (a.dtypes == b.dtypes).all()
+                    and a.drop(columns=num).equals(b.drop(columns=num))
+                    and np.allclose(a[num], b[num], rtol=0, atol=OD_ATOL))
+            bad += [] if same else [f.name]
+    if len(files) != len(list(ORIGINAL_DIR.glob("*.parquet"))) or bad:
+        return [f"original: {len(files)} files made, differing beyond {OD_ATOL}: {bad[:3]}"]
+    print(f"  {len(files)} files equal to {ORIGINAL_DIR} ({exact} exactly, "
+          f"the rest within {OD_ATOL})", flush=True)
+    return []
+
+
 def check_synthesis(workers: int) -> list[str]:
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         (t / "root" / "data").mkdir(parents=True)
-        shutil.copytree(REPO / "R", t / "repo" / "R")
-        cfg = json.loads(CONFIG.read_text())
-        cfg["simulation"]["m"] = 1
-        (t / "repo" / "config.json").write_text(json.dumps(cfg))
         (t / "root" / "data" / "original").symlink_to(ORIGINAL_DIR)
-        env = dict(os.environ, SYNTHCLUST_DATA=str(t / "root"), SYNTHCLUST_WORKERS=str(workers))
-        r = subprocess.run(["Rscript", str(t / "repo" / "R" / "generate_synthetic.R")],
-                           env=env, capture_output=True, text=True)
-        if r.returncode:
-            return [f"synthesis: generate_synthetic.R failed:\n{r.stderr[-1500:]}"]
+        if err := run_generator(t, "generate_synthetic.R", workers):
+            return [f"synthesis: {err}"]
         made = t / "root" / "data" / SYNTHETIC_DIR.name
         try:
             n = same_files(made, SYNTHETIC_DIR)
@@ -222,7 +260,8 @@ def check_synthesis(workers: int) -> list[str]:
     return []
 
 
-PARTS = {"rows": check_rows, "outputs": check_outputs, "synthesis": check_synthesis}
+PARTS = {"rows": check_rows, "outputs": check_outputs, "original": check_original,
+         "synthesis": check_synthesis}
 
 
 def main():
