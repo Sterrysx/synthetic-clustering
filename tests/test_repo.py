@@ -13,6 +13,13 @@ ROOTS = ("simulate/", "analyze/", "checks/", "tests/", "docs/", "README.md", "Ma
          "config.json", "pyproject.toml")
 
 
+def test_gamma_uses_population_moments():
+    worker = (REPO / "simulate/original_worker.R").read_text()
+    assert not re.search(r"\bscale\s*\(", worker)
+    assert "shape_p <- dist$shape" in worker and "rate_p <- dist$rate" in worker
+    assert "gd <- (gd - shape_p / rate_p) / (sqrt(shape_p) / rate_p)" in worker
+
+
 def test_n50_recipe_uses_separate_seed_ranges():
     recipe = (REPO / "docs/RERUN_n50_m100.md").read_text()
     update = re.search(r"update\(n=50, m=100, random_seed_base=(\d+), bootstrap_seed=(\d+)\)", recipe)
