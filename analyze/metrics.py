@@ -73,9 +73,25 @@ def _sil(X, labels):
         return -np.inf
 
 
+def _scan_labels(X, algo):
+    """Yield (k, labels) for each candidate, reusing one full tree for Ward."""
+    if algo == "km":
+        for k in range(KMIN, KMAX + 1):
+            yield k, fit(X, k, algo)
+        return
+
+    # Use the estimator's own cut to preserve its tie handling and label order.
+    from sklearn.cluster._agglomerative import _hc_cut
+
+    tree = AgglomerativeClustering(n_clusters=KMIN, linkage="ward").fit(X)
+    yield KMIN, tree.labels_
+    for k in range(KMIN + 1, KMAX + 1):
+        yield k, _hc_cut(k, tree.children_, tree.n_leaves_)
+
+
 def sil_scan(X, algo):
-    """Average silhouette width for every candidate k in KMIN..KMAX."""
-    return {k: _sil(X, fit(X, k, algo)) for k in range(KMIN, KMAX + 1)}
+    """Average silhouette width for KMIN..KMAX, using one tree for Ward."""
+    return {k: _sil(X, labels) for k, labels in _scan_labels(X, algo)}
 
 
 def sil_copyfree(D, labels, rows):
@@ -111,14 +127,13 @@ def sil_copyfree(D, labels, rows):
 
 
 def sil_scan_boot(X, algo, rows):
-    """sil_scan of a resample X = Xr[rows] and its copy-free scan, fitting each k once.
+    """Scan a resample X = Xr[rows] with and without copies, using one tree for Ward.
 
     POST: (scan, scan_copyfree), each a dict k -> mean silhouette, -inf for one cluster.
     """
     D = pairwise_distances(X)
     scan, free = {}, {}
-    for k in range(KMIN, KMAX + 1):
-        labels = fit(X, k, algo)
+    for k, labels in _scan_labels(X, algo):
         scan[k] = _sil(X, labels)
         free[k] = sil_copyfree(D, labels, rows) if scan[k] > -np.inf else -np.inf
     return scan, free
