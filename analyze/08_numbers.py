@@ -16,7 +16,7 @@ import itertools
 import json
 
 from .metrics import ALGOS
-from .design import (ARM, ARMS, BASE_SEED, FIDELITY_RESULTS, KEYS, N_DATASETS,
+from .design import (ARM, ARMS, BASE_SEED, FIDELITY_RESULTS, KEYS, N_DATASETS, N_SYN,
                      RESULTS_DIR, SCEN, main_arm_only, require, results_dir)
 from .design import BOOTSTRAP_B as ARI_B
 
@@ -392,7 +392,7 @@ def summarize_item4(d):
 def summarize_bootstrap():
     """Write fullrange_summary.json and bootstrap_summary.json for the active arm."""
     d = pd.read_parquet(require(FIDELITY_RESULTS))
-    assert len(d) == 720_000, d.shape
+    assert len(d) == N_DATASETS * N_SYN, d.shape
     full = {"_description": FULLRANGE_DESC}
     ds_r = {}
     for r in RANGES:
@@ -609,7 +609,7 @@ def arm_means(arm):
         out = out.merge(_draw_means(t, [f"{m}_{a}" for a in ALGOS]).reset_index(),
                         on=KEYS, validate="one_to_one")
     draws = d.groupby(KEYS).size()
-    assert len(out) == 720 and draws.nunique() == 1, (arm, len(out), draws.unique())
+    assert len(out) == N_DATASETS and draws.nunique() == 1, (arm, len(out), draws.unique())
     return out.sort_values(KEYS).reset_index(drop=True), int(draws.iloc[0])
 
 
@@ -628,7 +628,7 @@ def floor_means():
     ab = _draw_means(pd.read_parquet(require(R / "ari_boot.parquet")), [f"ari0_{a}" for a in ALGOS])
     fl = fl.reset_index().merge(ab.rename(columns=lambda c: c.replace("ari0", "ari")).reset_index(),
                                 on=KEYS, validate="one_to_one")
-    assert len(fl) == 720, len(fl)
+    assert len(fl) == N_DATASETS, len(fl)
     return fl.sort_values(KEYS).reset_index(drop=True)
 
 
