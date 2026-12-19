@@ -10,7 +10,7 @@ source(file.path(dirname(script), "common.R"))
 main <- function() {
   # 1. Install missing packages in a writable personal library.
   lib <- personal_library()
-  needed <- c("jsonlite", "mvtnorm", "arrow", "synthpop", "rrcov")
+  needed <- c("jsonlite", "mvtnorm", "arrow", "synthpop", "rpart", "rrcov")
   missing <- install_missing(needed, lib)
 
   # 2. Test the codecs in use on disk.

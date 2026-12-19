@@ -3,6 +3,7 @@ Usage:   .venv/bin/python -m pytest -q tests/test_resume.py
 Reads:   Tiny original and synthetic Parquet fixtures under tmp_path.
 Writes:  Checkpoints and merged tables under tmp_path.
 """
+import json
 import os
 import signal
 import subprocess
@@ -40,7 +41,7 @@ def stage(root, folder, workers, *selection):
         env=env, start_new_session=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
 
 
-def test_resume(study):
+def test_resume_with_matching_manifest(study):
     shards = study / "resume/.partial_relative_metrics"
     with stage(study, "resume", 1) as proc:
         deadline = time.monotonic() + 8
@@ -51,6 +52,10 @@ def test_resume(study):
         assert proc.returncode != 0
     completed = len(list(shards.glob("*.parquet")))
     assert 0 < completed < 5
+    manifest = json.loads((shards / "manifest.json").read_text())
+    assert manifest["arm"] == "proper"
+    assert manifest["data_dir"] == str((study / "data").resolve())
+    assert "05_floor.py" in manifest["source_sha256"]
     for folder, workers in [("resume", 2), ("full", 1)]:
         with stage(study, folder, workers) as proc:
             log, _ = proc.communicate(timeout=8)

@@ -8,7 +8,7 @@ The diabetes case study repeats the comparison for six variable orders.
 
 ## Run the study
 
-Use GNU Make, Bash, uv, Python 3.11 or later and R with ICU. The papers need
+Use GNU Make, Bash, uv, Python 3.12 or later and R with ICU. The papers need
 latexmk, pdfLaTeX and BibTeX. Run these commands from the repository root.
 Use a separate copy to keep published results intact.
 
@@ -64,6 +64,10 @@ progress and estimated time left. Each stage logs under `results/` in a
 directory named `logs`. Restart with the same command. Make checks each
 completion stamp and its outputs. The generators keep completed files.
 Analysis stages keep a checkpoint per scenario and replicate until merge.
+Resume checks the configuration, arm, data path and code against each
+checkpoint folder's `manifest.json`. If it is missing or differs, delete
+the reported folder to recompute that stage. `make clean-results` removes
+all checkpoints, merged tables and stamps for the selected arm.
 `make all FROM=05` checks earlier outputs before continuing at 05.
 Use a fresh copy and dataset root when changing the design.
 
@@ -112,10 +116,14 @@ from the default run.
 
 ## Nonproper synthesis
 
-After completing the proper study, set `PILOT` to the directory containing
-nonproper draws 1–10 for all 144 scenarios. Run
-`make arm ARM=nonproper REFERENCE="$PILOT"`. This disables resampling
-before fitting each tree. It checks both arms, the case data and both
-bootstrap floors. It keeps separate datasets, results and logs, adds a
-nonproper suffix to the case files and writes the cross-arm split and
-two extra tables. Use `make status ARM=nonproper` and `make check ARM=nonproper`.
+After completing the proper study, run `make arm ARM=nonproper`.
+This disables resampling before fitting each tree. It checks both arms,
+the case data and both bootstrap floors. It keeps separate datasets,
+results and logs, adds a nonproper suffix to the case files and writes
+the cross-arm split and two extra tables. Use `make status ARM=nonproper`
+and `make check ARM=nonproper`.
+
+To compare against pilot draws, set `PILOT` to a directory containing
+nonproper draws 1–10 for all 144 scenarios and run
+`make arm ARM=nonproper REFERENCE="$PILOT"`. Without `REFERENCE`, only
+the pilot checks are skipped.

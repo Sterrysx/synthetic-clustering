@@ -7,7 +7,8 @@ import re
 
 import pytest
 
-from analyze.checkpoint import ScenarioStore, merge
+from analyze import checkpoint
+from analyze.checkpoint import ScenarioStore, merge, run_stage, stage_parser
 from analyze.design import scenario_key, scenario_tag, unit_list, unit_tag
 
 
@@ -120,6 +121,29 @@ def test_integral_values_have_no_decimal_point():
 def test_stages_use_separate_directories(tmp_path):
     assert (ScenarioStore(tmp_path, "clustering").dir
             != ScenarioStore(tmp_path, "metrics").dir)
+
+
+@pytest.mark.parametrize("change", ["config", "missing"])
+def test_resume_refuses_unverified_shards(store, tmp_path, monkeypatch, change):
+    args = stage_parser("test").parse_args(["--limit", "1"])
+    tag = unit_tag(*unit_list()[0][1:])
+    config = tmp_path / "config.json"
+    config.write_text('{"m": 1}')
+    monkeypatch.setattr(checkpoint, "CONFIG", config)
+    monkeypatch.setenv("PATH", "")  # An exported copy can run without Git.
+    monkeypatch.setattr(checkpoint, "run_pool", lambda fn, todo, workers, label: fn(todo[0]))
+
+    def save(store, unit):
+        store.save(unit_tag(*unit[1:]), [{"x": 1}])
+
+    run_stage(args, save, store)
+    if change == "config":
+        config.write_text('{"m": 2}')
+    else:
+        (store.dir / "manifest.json").unlink()
+    with pytest.raises(SystemExit, match=r"Delete .*\.partial_test"):
+        run_stage(args, save, store)
+    assert store.has(tag)
 
 
 def test_merge_refuses_a_wrong_unit_even_when_counts_match(store, tmp_path):

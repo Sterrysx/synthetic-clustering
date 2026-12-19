@@ -3,7 +3,7 @@ name = "synthclust"
 version = "1.0.0"
 description = "Downstream utility of CART-synthesised data for clustering: a factorial evaluation"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.0",
     "pandas>=2.2",
