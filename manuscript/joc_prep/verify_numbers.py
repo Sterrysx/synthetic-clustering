@@ -5,10 +5,12 @@ Recomputes, from the stored per-row results only
     results/bootstrap_null.parquet       (720 datasets x B=30 x 2 algorithms)
     results/relative_metrics.parquet     (scale-free metrics, 720,000 pairs)
     results/khat_fidelity_full_m100.parquet, results/scaling_timings.json
-every number reported in the abstract, Sections 3-5 and the tables of
+the proper-synthesis numbers reported in the abstract, Sections 3-5 and the tables of
 main.tex, and in the tables and table-related prose of supplementary.tex, and
-compares it with the value printed in the manuscript.  It does not import
-src/synthclust/v5_tables.py or read the summary JSON files, so it is
+compares it with the value printed in the manuscript. It checks selected proper-synthesis
+results. The decomposition, case study, transferred ARI, larger replication and
+cover letter require separate checks.  It does not import
+analyze/09_tables.py or read the summary JSON files, so it is
 independent of the code that wrote the tables.
 
 Run from anywhere:  python manuscript/joc_prep/verify_numbers.py
@@ -488,7 +490,7 @@ lines = ["# VERIFICATION: independent number check of manuscript v5", "",
          "per-row files (`results/khat_fidelity_full.parquet`, `results/bootstrap_null.parquet`,",
          "`results/relative_metrics.parquet`, `results/khat_fidelity_full_m100.parquet`,",
          "`results/scaling_timings.json`). The script does not read `fullrange_summary.json`,",
-         "`bootstrap_summary.json` or `v5_extra_numbers.json` and does not import `v5_tables.py`,",
+         "`bootstrap_summary.json` or `v5_extra_numbers.json` and does not import `analyze/09_tables.py`,",
          "so the check is independent of the code that produced the tables.", "",
          "Conventions reproduced: agreement proportions pooled over evaluations (equal to the mean of the",
          "144 scenario means, since the design is balanced); Wilcoxon signed-rank tests with scipy's default",

@@ -105,23 +105,24 @@ data contain weak, diffuse structure that the silhouette criterion resolves
 into many small groups, CART synthesis tends to smooth it away into a single
 coarse split. The tendency disappears once the groups are genuinely separated.
 
+In Table~\ref{tabS:khat}, estimates of five or more groups are pooled for
+display, but the agreement column is computed on unpooled values. Both data
+sources are searched over the fixed range $\hat{k} \in \{2,\dots,8\}$ used in
+the main article. Under the capped range $\{2,\dots,\min(k+3,8)\}$ of
+Section~\ref{sec:range}, agreement is higher in the overlapping regime
+($75.1\%$ and $67.6\%$ at $\sigma = 0.1$, $79.7\%$ and $75.9\%$ at
+$\sigma = 2$, for $k$-means and Ward respectively) and essentially unchanged at
+$\sigma \ge 6$, where the two conventions differ by at most $0.1$ percentage
+points.
+
 \begin{table}[!htbp]
 \centering
 \caption{Agreement in the estimated number of groups between original and
   synthetic data, by separation. Rows are $\hat{k}$ from the original data,
-  columns $\hat{k}$ from the synthetic data; cells are percentages of all
-  comparisons at that separation (each block sums to $100\%$). Estimates of
-  five or more groups are pooled for display, but the agreement column is
-  computed on unpooled values. Both data sources are searched over the fixed
-  range $\hat{k} \in \{2,\dots,8\}$ used in the main article; under the capped
-  range $\{2,\dots,\min(k+3,8)\}$ of Section~\ref{sec:range}, agreement is
-  higher in the overlapping regime ($75.1\%$ and $67.6\%$ at $\sigma = 0.1$,
-  $79.7\%$ and $75.9\%$ at $\sigma = 2$, for $k$-means and Ward respectively)
-  and essentially unchanged at $\sigma \ge 6$, where the two conventions
-  differ by at most $0.1$ percentage points. $n = 180{,}000$ comparisons per
-  separation level.}
+  columns $\hat{k}$ from the synthetic data; cells are percentages of the
+  $180{,}000$ comparisons at that separation.}
 \label{tabS:khat}
-\small
+\small\ifdefined\setstretch\setstretch{1}\fi% single-spaced: a double-spaced body runs past the page in the blind build
 \input{supp_table.tex}
 \end{table}
 
@@ -182,9 +183,7 @@ same estimate. The main article uses a bootstrap null: each of the 720 original
 datasets is resampled $B = 30$ times with replacement, the scaler fitted on
 the original data is applied unchanged, the same silhouette scan is run, and
 $\mathrm{AG}_0$ is the share of resamples whose estimate equals $\hat{k}_R$.
-Because proper synthesis in \texttt{synthpop} fits its trees to a bootstrap
-sample of the original data, the resample is the synthesis procedure without
-the tree step. Table~\ref{tabS:baseline} sets $\mathrm{AG}$ and
+Section~\ref{secS:arms} compares the bootstrap with non-proper and proper synthesis to separate the effect of the trees from that of the extra resampling defined in the main article. Table~\ref{tabS:baseline} sets $\mathrm{AG}$ and
 $\mathrm{AG}_0$ beside a second, coarser reference retained from the earlier
 analysis: the proportion of the 10 pairs of independent original datasets in
 a scenario that yield the same $\hat{k}_R$. The centroids are redrawn for
@@ -226,8 +225,7 @@ $\mathrm{RVD} = k^{-1}\sum_j |v_j^S/v_j^R - 1|$ is the relative variance
 difference over the aligned clusters. The observed scale-free metrics are
 computed for all 720{,}000 original--synthetic pairs, and the observed MCD, MVD
 and $\Delta G$ recomputed in the same pass coincide with the stored values.
-Two patterns stand out. The excess of RVD grows with separation for both
-algorithms, whereas absolute MVD declines, so the decline of MVD is a decline
+Two patterns stand out. The excess of RVD is larger at high than at low separation for both algorithms, whereas absolute MVD declines, so the decline of MVD is a decline
 of the floor and of the units. The observed values are lower for $k$-means in
 every stratum, but the excess is not: overall it is larger for $k$-means for
 MCD and $\mathrm{MCD}_{\mathrm{sd}}$ and equal for the other metrics, with no
@@ -507,8 +505,7 @@ Fig.~S3; it was moved here to keep the main article within the page limit.
   roughly constant (see text). (b) Group-balance error $\Delta G$ by
   distribution family. Solid bars are the observed means of the scenario-level
   means after CART synthesis; the hatched inner bars are the bootstrap floor
-  ($B = 30$), so the solid part above each hatched bar is the excess
-  attributable to CART. Error bars are $\pm 1.96$ standard errors of the
+  ($B = 30$), so the solid part above each hatched bar is the excess added by synthesis. Error bars are $\pm 1.96$ standard errors of the
   observed values across scenarios (48 per level of $p$, 72 per
   distribution).}
 \label{figS:balance}
@@ -525,10 +522,7 @@ nearest cluster mean of the synthetic partition; and ARI compares the two
 labelings of the same $N = 1000$ original points, so no correspondence between
 original and synthetic records is needed \citep{dudoit2002,tibshirani2005}.
 $\mathrm{ARI}_0$ replaces the synthetic dataset by the $B = 30$ bootstrap
-resamples of the bootstrap null of the main article (same seeds). The ceiling is
-the ARI between the original partition and the transfer of that partition onto
-itself: $1$ for $k$-means, whose partition is a nearest-centroid one, and below
-$1$ for Ward.
+resamples of the bootstrap null of the main article (same seeds). The self-transfer ARI is the ARI between the original partition and the transfer of that partition onto itself: it averages $1.000$ for $k$-means, whose partition is a nearest-centroid one, and $0.798$ for Ward. It is a reference, not an upper bound.
 
 Over the 144 scenarios (Table~\ref{tabS:ari}), ARI is $0.826$ for $k$-means and
 $0.663$ for Ward, below the bootstrap null ($0.862$ and $0.674$) by $0.036$ and
@@ -536,9 +530,7 @@ $0.011$ (Wilcoxon signed-rank test over the scenario means, $p = 8.1\times 10^{-
 $p = 1.5\times 10^{-19}$). The excess of $k$-means is larger than that of Ward
 ($p = 4.6\times 10^{-18}$), on Normal and on Gamma data, and is concentrated at
 $\sigma \le 2$. The levels of the two methods are not directly comparable,
-because the Ward ceiling is only $0.798$. The pattern mirrors count agreement in
-the main article: the $k$-means partition is the more stable under resampling,
-and CART removes more of that stability from $k$-means than from Ward. Code:
+because the self-transfer ARI of Ward is only $0.798$. Relative to each method's bootstrap null, synthesis lowers the transferred ARI more for $k$-means than for Ward, as it lowers count agreement more in the main article. Code:
 \texttt{analyze/06\_ari.py}.
 
 \begin{table}[ht]
@@ -546,7 +538,7 @@ and CART removes more of that stability from $k$-means than from Ward. Code:
 \caption{Partition agreement (ARI) between each original dataset and the
   transfer of the synthetic partition onto its points, at the planted $k$, with
   the bootstrap null ($\mathrm{ARI}_0$, $B = 30$), the excess (ARI minus
-  $\mathrm{ARI}_0$) and the Ward ceiling (the $k$-means ceiling is $1$). Means
+  $\mathrm{ARI}_0$) and the mean self-transfer ARI of Ward (for $k$-means it is $1.000$). Means
   of the scenario-level means over the 144 scenarios, 72 per distribution and 36
   per separation level.}
 \label{tabS:ari}
@@ -587,19 +579,17 @@ $64$--$72\%$ for the other two variables. Code:
 The main article uses $n = 5$ original datasets per scenario and $m = 1000$
 synthetic datasets per original. Because the method comparisons are made over
 original datasets, and the bootstrap null uses $B = 30$ resamples of each, we
-repeated the whole study with $n = 50$ and $m = 100$: the same $144$ scenarios
+repeated the proper-synthesis study with $n = 50$ and $m = 100$: the same $144$ scenarios
 and the same $720{,}000$ original--synthetic pairs, but ten times as many
-original datasets ($7200$) and bootstrap resamples. Every stage was rerun with
+original datasets ($7200$) and bootstrap resamples. Both the count and the geometric-fidelity analyses were rerun with
 the same code and software versions, in a separate working copy
 (\texttt{docs/RERUN\_n50\_m100.md}). Table~\ref{tabS:n50} compares the headline
 quantities.
 
-Every conclusion of the main article is unchanged, and the values agree to
-within about $0.01$. Two comparisons that were weak at $n = 5$ become clear. The
+Every conclusion of the main article that this replication covers is unchanged, and the values agree to within about $0.01$. The non-proper comparison of Section~\ref{secS:arms} and the transferred ARI were not repeated. Two comparisons that were weak at $n = 5$ become clear. The
 larger loss of $k$-means beyond its bootstrap null, which the main article
 reports as modest evidence ($p = 0.040$), has $p = 1.2 \times 10^{-5}$, and
-again comes from the Gamma scenarios. The $\Delta G$ excess, equal for the two
-methods at $n = 5$, is slightly larger for $k$-means at $n = 50$ ($0.0088$
+again comes from the Gamma scenarios. The $\Delta G$ excess, similar for the two methods at $n = 5$, is slightly larger for $k$-means at $n = 50$ ($0.0088$
 versus $0.0072$, $p = 0.002$); the difference is small next to the excess
 itself, so the two methods are nearly equal in this respect. On Normal data
 agreement still does not differ between the methods ($p = 0.121$). Code:
@@ -617,6 +607,29 @@ agreement still does not differ between the methods ($p = 0.121$). Code:
 \label{tabS:n50}
 \small\setlength{\tabcolsep}{2.5pt}
 \input{tables/tabS_n50.tex}
+\end{table}
+
+\section{The trees and the extra resampling}\label{secS:arms}
+
+Proper synthesis adds a bootstrap draw before the first variable is sampled and before each later tree is fitted. To separate the effect of these extra draws from that of the trees, the main simulation ($144$ scenarios, $720{,}000$ synthetic datasets) and the case study were repeated with non-proper synthesis, which samples the first variable and fits the trees on the original data. The tree effect is non-proper synthesis minus the bootstrap, and the resampling effect is proper minus non-proper synthesis; they add up to the excess of the main article. Table~\ref{tabS:arms} gives both. Table~\ref{tabS:casenp} repeats the case study without the extra resampling. There, agreement in the number of groups is above the bootstrap null, because the trees make the estimate $\hat k = 2$ more stable on these data. When glucose area is synthesised last, the non-proper MCD excess is $0.054$ ($k$-means) and $0.068$ (Ward) in the order insulin, SSPG, glucose, and $0.087$ and $0.093$ in the order SSPG, insulin, glucose.
+
+\begin{table}[ht]
+\centering
+\caption{The excess over the bootstrap divided into the effect of the trees
+  (non-proper minus bootstrap) and of the extra resampling (proper minus
+  non-proper). Means of the 144 scenario-level means.}
+\label{tabS:arms}
+\small\setlength{\tabcolsep}{5pt}
+\input{tables/tabS_arms.tex}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\caption{Diabetes case study under non-proper synthesis ($m = 1000$,
+  $B = 1000$), in the order of variables of the main article.}
+\label{tabS:casenp}
+\small
+\input{tables/tab_case_nonproper.tex}
 \end{table}
 
 \clearpage

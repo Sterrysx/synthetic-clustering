@@ -469,7 +469,7 @@ def tab_ari():
     L = [r"\begin{tabular}{lrrrrrrr}", r"\toprule",
          r" & \multicolumn{3}{c}{$k$-means} & \multicolumn{4}{c}{Ward} \\",
          r"\cmidrule(lr){2-4}\cmidrule(lr){5-8}",
-         r"Stratum & ARI & ARI$_0$ & Excess & ARI & ARI$_0$ & Excess & Ceiling \\", r"\midrule"]
+         r"Stratum & ARI & ARI$_0$ & Excess & ARI & ARI$_0$ & Excess & Self-transfer \\", r"\midrule"]
 
     def row(lab, v):
         return (f"{lab} & {_f3_clean(v['ari_km'])} & {_f3_clean(v['ari0_km'])} & {_f3_clean(v['ex_km'])} & "
