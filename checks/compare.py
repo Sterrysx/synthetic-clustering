@@ -241,7 +241,7 @@ def check_schema(left, right, keys, allow_string_large, report, path):
 def check_product(a, b, keys, sim, scenarios):
     """Matching the sorted product row for row proves completeness and uniqueness."""
     axes = {"rep": range(1, sim["n"] + 1), "syn_idx": range(1, sim["m"] + 1),
-            "b": range(30), "algo": ("hc", "km")}
+            "b": range(sim["bootstrap_B"]), "algo": ("hc", "km")}
     size = len(scenarios) * math.prod(len(axes[k]) for k in keys if k in axes)
     if len(a) != size:
         raise ValueError(f"{len(a)} rows, expected {size}")

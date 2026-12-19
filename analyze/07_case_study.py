@@ -29,7 +29,7 @@ from .design import ARM, WORKERS, require, results_dir
 
 FEATS = ["glucose", "insulin", "sspg"]
 K_CLIN = 3
-from .design import CASE_BOOTSTRAP_SEED as SEED
+from .design import CASE_B, CASE_BOOTSTRAP_SEED as SEED
 ORDERS = (
     "glucose-sspg-insulin",
     "insulin-glucose-sspg",
@@ -70,7 +70,7 @@ def _one(job):
 def parse_args():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--B", type=int, default=1000)
+    ap.add_argument("--B", type=int, default=CASE_B)
     ap.add_argument("--workers", type=int, default=WORKERS)
     ap.add_argument("--synth", default=None,
                     help="single synthetic CSV to analyse (default: all six orders for ARM)")

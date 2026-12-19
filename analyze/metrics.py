@@ -95,6 +95,7 @@ def _scan_labels(X, algo):
         return
 
     # Use the estimator's own cut to preserve its tie handling and label order.
+    # _hc_cut is private sklearn API; requirements pin sklearn, so recheck on upgrade.
     from sklearn.cluster._agglomerative import _hc_cut
 
     tree = AgglomerativeClustering(n_clusters=KMIN, linkage="ward").fit(X)
@@ -193,9 +194,9 @@ def reference(Xr, k, a, w):
     """
     lr = fit(Xr, k, a)
     cr, vr, sr = partition_stats(Xr, lr, k)
-    if not (vr > 0).all():
-        raise ValueError(f"a reference cluster has zero variance: {vr}")
     cw, vw, _ = partition_stats(Xr / w, lr, k)
+    if not ((vr > 0).all() and (vw > 0).all()):
+        raise ValueError(f"a reference cluster has zero variance: {vr}, {vw}")
     return (cr, vr, sr, float(silhouette_score(Xr, lr)), cw, vw, w)
 
 
@@ -204,9 +205,9 @@ def compare_ext(ref, Xs, k, algo, with_sil=True):
 
     POST: (MCD, MVD, Gini gap, RVD, MCD_sd, silhouette of ref, silhouette of Xs).
           MCD, MVD and the Gini gap use the scaled coordinates. RVD and MCD_sd use the
-          within-group SD coordinates Xs / w, with ref's w, so they do not depend on
-          how each coordinate was scaled. All use one Hungarian pairing on the scaled
-          centroids.
+          within-group SD coordinates Xs / w, with ref's w, so for fixed partitions
+          and a fixed pairing they do not depend on how each coordinate was scaled.
+          All use one Hungarian pairing on the scaled centroids.
     """
     cr, vr, sr, silr, cwr, vwr, w = ref
     ls = fit(Xs, k, algo)

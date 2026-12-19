@@ -13,7 +13,7 @@ Definition (the transfer step of Dudoit & Fridlyand 2002 and Tibshirani & Walthe
          (agreement of two partitions, corrected for chance; 1 = the same partition).
 ARI does not depend on how the clusters are labelled. ARI0 is the same quantity
 with X_S replaced by a bootstrap resample of X_R. It uses the same resamples as
-bootstrap_null.py (seed [20260929, s, r, b], b = 0..B-1). "ceiling" is the ARI
+05_floor.py (seed [bootstrap_seed, s, r, b], b = 0..B-1; both from config.json). "ceiling" is the ARI
 between L_R and the assignment of X_R to its own cluster means. It is 1 for
 k-means; for Ward it can be below 1, because a Ward cluster need not hold exactly
 the points nearest to its mean.

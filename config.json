@@ -12,6 +12,7 @@
   },
   "case_study": {
     "m": 1000,
+    "B": 1000,
     "seed_proper": 20260930,
     "seed_nonproper": 20360930
   },

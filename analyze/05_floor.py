@@ -7,7 +7,8 @@ Writes: results/bootstrap_null.parquet or results/relative_metrics.parquet.
 Both algorithms use the same resample of the scaled original. w is the
 per-coordinate pooled within-group SD of the scaled original over the planted
 groups. RVD and MCD_sd compare the clusters in the coordinates X / w (the same w
-for the original and its resample or draw), so they do not depend on sigma.
+for the original and its resample or draw), so for fixed partitions and a fixed
+cluster pairing they do not depend on sigma.
 s_w = sqrt(mean(w**2)) is kept as a column. MVD_pc divides variance distance by
 dimension p.
 The khat_boot_*_copyfree columns choose k with a silhouette whose a(i) leaves out

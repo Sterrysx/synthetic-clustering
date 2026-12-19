@@ -69,6 +69,17 @@ def test_rvd_and_mcd_sd_ignore_a_stretched_coordinate(algo):
         assert got[:5] == pytest.approx(want)
 
 
+@pytest.mark.parametrize("algo", metrics.ALGOS)
+def test_reference_rejects_zero_variance_in_sd_coordinates(algo):
+    # Three equal rows standardise to a variance of about 1e-32, which becomes
+    # exactly 0 in the X / w coordinates; RVD would then divide by zero.
+    X = np.array([[0, 0], [0, 0], [0, 0], [10, 10], [13, 13]], float)
+    Xr = (X - X.mean(axis=0)) / X.std(axis=0)
+    w = metrics.within_sd(Xr, np.array([0, 0, 0, 1, 1]))
+    with pytest.raises(ValueError, match="zero variance"):
+        metrics.reference(Xr, 2, algo, w)
+
+
 def test_bootstrap_seed():
     # Resample b of replicate r of scenario s is
     # default_rng([BASE_SEED, s, r, b]).integers(0, N, N).

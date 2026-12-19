@@ -40,8 +40,8 @@ path.write_text(json.dumps(design, indent=2))
 PY
 make 01 02 04 05
 .venv/bin/python -m analyze.08_numbers bootstrap
-diff -u "$study/results/n50_m100/bootstrap_summary.json" results/bootstrap_summary.json
-diff -u "$study/results/n50_m100/fullrange_summary.json" results/fullrange_summary.json
+diff -u "$study/results/n50_m100/bootstrap_summary.json" results/bootstrap_summary.json || true
+diff -u "$study/results/n50_m100/fullrange_summary.json" results/fullrange_summary.json || true
 ```
 
 The two stored summaries are in `results/n50_m100/`. Inspect any differences

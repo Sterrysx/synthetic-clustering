@@ -71,6 +71,7 @@ BASE_SEED = _simulation["bootstrap_seed"]
 BOOTSTRAP_B = _simulation["bootstrap_B"]
 # Both arms use the same case bootstrap, seeded as in the proper arm.
 CASE_BOOTSTRAP_SEED = _config["case_study"]["seed_proper"]
+CASE_B = _config["case_study"]["B"]
 KEYS = ["p", "k", "rho", "sep", "distribution", "rep"]
 SCEN = KEYS[:-1]
 # This product order sets the zero-based scenario index in each bootstrap seed.
