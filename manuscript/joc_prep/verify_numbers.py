@@ -47,7 +47,8 @@ kr = d.groupby(F + ["rep"])[[f"khat_real_{a}_{r}" for a in ("km", "hc")
 
 b = bn.copy()
 for r in ["full", "capped"]:
-    b[f"ag0_{r}"] = (b[f"khat_boot_{r}"] == b[f"khat_real_{r}"]).astype(float)
+    khat = f"khat_boot_{r}_copyfree" if f"khat_boot_{r}_copyfree" in b else f"khat_boot_{r}"
+    b[f"ag0_{r}"] = (b[khat] == b[f"khat_real_{r}"]).astype(float)
 MET = ["mcd", "mvd", "dgini", "rvd", "mvd_pc", "mcd_sd"]
 bd = b.groupby(F + ["rep", "algo"])[["ag0_full", "ag0_capped"] + MET + ["khat_real_full"]].mean().reset_index()
 # bootstrap file's k-hat of the original must equal the fidelity file's
