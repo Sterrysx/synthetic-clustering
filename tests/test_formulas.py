@@ -15,6 +15,8 @@ from sklearn.metrics import pairwise_distances
 
 from analyze import design, metrics
 
+numbers = import_module("analyze.08_numbers")
+
 
 def test_gini_of_sizes():
     # sum |n_i - n_j| over ordered pairs / (2 * groups * total) = 4 / 16
@@ -125,3 +127,161 @@ def test_case_study_summary_keys(tmp_path):
                            ("mcnemar_ag0_km_vs_hc", "ag", "boot"),
                            ("mcnemar_ag0_km_vs_hc_with_copies", "ag_with_copies", "boot")):
         assert [S[key][a] for a in metrics.ALGOS] == [A[a][met][kind] for a in metrics.ALGOS]
+
+
+def test_paired_tests_keep_zeros_for_pratt_and_t():
+    w = numbers._wil([1, 2, -3, 4, 0, 0, 0])
+    assert (w["n_pos"], w["n_neg"], w["n_zero"]) == (3, 1, 3)
+    assert (w["p"], w["p_pratt"]) == (0.625, 0.5)
+    assert w["mean_diff"] == pytest.approx(4 / 7)
+    assert w["se_diff"] == pytest.approx(np.sqrt((30 - 16 / 7) / 42))
+    assert w["p_t"] == pytest.approx(0.50813817)
+    assert numbers._wil([0, 0])["p_t"] is None
+
+
+@pytest.fixture
+def counts():
+    cells = pd.DataFrame(design.GRID_SCEN, columns=design.SCEN).iloc[:8]
+    ds = pd.concat([cells.assign(rep=r) for r in (1, 2)], ignore_index=True)
+    for r in numbers.RANGES:
+        for a in metrics.ALGOS:
+            ds[f"khat_real_{a}_{r}"] = ds.k
+            ds[f"khat_syn_{a}_{r}"] = ds.k
+    return ds
+
+
+def test_copyfree_floor_and_matched_interactions(counts):
+    ds = counts.assign(ag_km=0.25 * (counts.rep - 1), ag_hc=0.)
+    ds.loc[ds.distribution == "gamma", "ag_km"] += 0.25
+    ds.loc[(ds.distribution == "gamma") & (ds.sep == 2), "ag_km"] += 0.5
+    bo = pd.concat([counts[design.KEYS].assign(algo=a, b=0) for a in metrics.ALGOS])
+    for r in numbers.RANGES:
+        bo[f"khat_real_{r}"] = bo.k
+        bo[f"khat_boot_{r}"] = bo.k + 1
+        bo[f"khat_boot_{r}_copyfree"] = bo.k + (bo.algo == "hc")
+    _, _, blocks = numbers.summarize_item1(counts, bo, dict(full=ds, capped=ds))
+    for r in numbers.RANGES:
+        assert blocks[r]["overall"]["ag0_km"] == 1
+        assert blocks[r + "_with_copies"]["overall"]["ag0_km"] == 0
+        tests = blocks[r]["wilcoxon_144_scenario_means"]
+        assert tests["all"]["excess_km_vs_excess_hc"]["n_neg"] == 8
+        assert tests["normal"]["AG_km_vs_AG_hc"]["se_fixed_cells"] == 0.0625
+        pairs = tests["all"]["interactions"]
+        assert pairs["AG_gamma_minus_normal"]["mean_diff"] == 0.375
+        assert pairs["excess_gamma_minus_normal"]["mean_diff"] == 0.375
+        assert pairs["AG_gamma_sep2_minus_others"]["mean_diff"] == 0.5
+
+
+def test_distribution_figure_prefers_copyfree_ag0(counts, monkeypatch):
+    figures = import_module("analyze.10_figures")
+    boot = pd.concat([counts.assign(algo=a) for a in metrics.ALGOS])
+    boot["khat_real_full"] = boot.k
+    boot["khat_boot_full"] = boot.k + 1
+    refs = []
+
+    def capture(fig, stem):
+        refs.extend(line.get_ydata() for ax in fig.axes[2:] for line in ax.lines
+                    if line.get_linestyle() == ":")
+        figures.plt.close(fig)
+
+    monkeypatch.setattr(figures, "save", capture)
+    figures.fig_distribution(counts, boot)
+    figures.fig_distribution(counts, boot.assign(khat_boot_full_copyfree=boot.k))
+    # Two methods in each distribution, at all four separations.
+    np.testing.assert_array_equal(refs, np.repeat([0, 1], 16).reshape(8, 4))
+
+
+def test_gamma_sep2_uses_stored_test(tmp_path, monkeypatch):
+    def write_summary(folder, n):
+        folder.mkdir(exist_ok=True)
+        test = {"sep=2,gamma": {"AG_km_vs_AG_hc": {"n_pos": n}}}
+        counts = {"full": {"wilcoxon_144_scenario_means": test}}
+        (folder / "bootstrap_summary.json").write_text(json.dumps({"item1_count_null": counts}))
+
+    monkeypatch.setattr(numbers, "RESULTS_DIR", tmp_path)
+    write_summary(tmp_path, 2)
+    with pytest.raises(FileNotFoundError, match="n50_m100"):
+        numbers._gamma_sep2()
+    write_summary(tmp_path / "n50_m100", 4)
+    assert numbers._gamma_sep2() == {"n5": {"n_pos": 2}, "n50": {"n_pos": 4}}
+
+
+def test_shared_miss_can_have_different_counts(counts, monkeypatch):
+    monkeypatch.setattr(numbers, "_eta2", lambda *args: {})
+    counts.loc[0, ["khat_syn_km_full", "khat_syn_hc_full"]] = [3, 4]
+    block, _, _ = numbers.count_block(counts, "full")
+    assert block["same_outcome_share"]["RR"] == 1
+    assert block["same_outcome_share"]["khat"] == 15 / 16
+
+
+def test_collapse_complement_includes_k2(counts):
+    ds = counts.iloc[:3].assign(k=[2, 3, 3], cell=[True, True, False],
+                                ag=[1., 1., 0.], r2=False, strict=False)
+    sub = numbers._collapse_slice(ds.iloc[1:], ds.iloc[1:], ds)
+    assert sub["AG_outside_collapse_cells"] == 0
+    assert sub["AG_whole_complement"] == 0.5
+
+
+def test_exact_zero_gini_is_counted_per_draw(counts):
+    cols = [f"{m}_{a}" for m in ("mcd", "mvd", "dgini") for a in metrics.ALGOS]
+    counts[cols] = 0.
+    counts.loc[0, "dgini_km"] = 1e-14
+    floor = (counts.set_index(design.KEYS)[cols] + 1).add_prefix("floor_")
+    assert numbers.summarize_item2(counts, floor)["dgini_zero_share"] == {"km": 15 / 16, "hc": 1}
+
+
+def test_self_transfer_counts_datasets_and_relative_excess(counts, tmp_path, monkeypatch):
+    monkeypatch.setattr(numbers, "RESULTS_DIR", tmp_path)
+    ds = counts.iloc[:3].copy()
+    ds.assign(ari_km=[0.25, 0.25, 0.75], ari_hc=0.75).to_parquet(tmp_path / "ari_pairs.parquet")
+    boot = ds.assign(ari0_km=[0.5, 0.5, 1.], ari0_hc=1., ceiling_km=[0.99, 1., 1.], ceiling_hc=1.)
+    pd.concat([boot, boot]).to_parquet(tmp_path / "ari_boot.parquet")
+    numbers.summarize_ari()
+    summary = json.loads((tmp_path / "ari_summary.json").read_text())
+    assert summary["self_transfer_km"] == {"n": 3, "n_below_one": 1, "minimum": 0.99}
+    ratios = summary["excess_km_over_hc"]
+    assert ratios["raw"] == 1
+    assert ratios["mean_of_scenario_ratios"] == 5 / 3
+    assert ratios["ratio_of_means"] == 1.5
+    assert ratios["relative_km_vs_hc"]["n_neg"] == 2
+    assert ratios["relative_km_vs_hc"]["p_sign"] == 0.5  # Two losses, one tie excluded.
+
+
+def test_first_100_by_draw_number_and_stored_run(counts, tmp_path, monkeypatch):
+    monkeypatch.setattr(numbers, "RESULTS_DIR", tmp_path)
+    monkeypatch.setattr(numbers, "N_DATASETS", 1)
+    d = pd.concat([counts.iloc[:1]] * 101, ignore_index=True)
+    d["syn_idx"] = np.arange(101, 0, -1)
+    d[[f"{m}_{a}" for m in ("mcd", "mvd", "dgini") for a in metrics.ALGOS]] = 0.
+    d.iloc[1:].to_parquet(tmp_path / "khat_fidelity_full_m100.parquet")
+    d.loc[0, "mcd_km"] = 1.
+    d.loc[1, "mcd_km"] = 1.
+    diff = numbers._extra_m100_diff(d)
+    key = "m100_vs_m1000_max_abs_diff_marginal_means"
+    assert diff[key] == pytest.approx(2 / 101 - 1 / 100)
+    assert diff[key + "_stored_run"] == pytest.approx(2 / 101)
+
+
+def test_split_shares_and_negative_tree_mcse(counts):
+    # Two independent replicates per cell, each with variance 2, give SE 1.
+    ds = counts.assign(B=6., NP=5., P=10., mcvar=2.)
+    ds.loc[ds.sep == 2, "NP"] = 3.
+    split, _ = numbers._split_method(ds)
+    assert split["tree"]["n_neg"] == 8
+    assert split["tree"]["n_below_minus_2_mcse"] == 2
+    assert split["by_sep"]["2"]["shares"] == {
+        "floor": 0.6, "tree": -0.3, "resampling": 0.7,
+        "tree_of_excess": -0.75, "resampling_of_excess": 1.75}
+
+
+def test_paired_tree_resampling_and_excess_by_sep(counts):
+    km = counts.iloc[:8].set_index(design.SCEN).assign(B=2., NP=4., P=5.)
+    hc = km.assign(B=1., NP=2., P=4.)
+    km.loc[km.index.get_level_values("sep") == 6, "NP"] = 0.
+    km.loc[km.index.get_level_values("sep") == 2, "P"] = 7.
+    paired = numbers._between_methods(km, hc)
+    assert paired["tree"]["mean_diff"] == 0
+    assert paired["tree"]["median_diff"] == 1
+    assert paired["tree"]["n_neg"] == 2
+    assert paired["resampling"]["mean_diff"] == 0.5
+    assert paired["total_by_sep"]["2"]["mean_diff"] == 2

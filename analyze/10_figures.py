@@ -278,6 +278,7 @@ def fig_gini_mvd(rel, fl):
 # ---- Fig 5: distribution x separation --------------------------------------
 def fig_distribution(d, boot):
     """Rows: RR (with original recovery) and AG (with AG0). Columns: Normal / Gamma."""
+    khat = f"khat_boot_{RANGE}_copyfree" if f"khat_boot_{RANGE}_copyfree" in boot else f"khat_boot_{RANGE}"
     ds = d.groupby(SCEN + ["rep"]).first().reset_index()
     fig, axes = plt.subplots(2, 2, figsize=(WIDTH, 3.9), sharex=True, sharey="row")
     x = np.arange(len(SEPS))
@@ -293,7 +294,7 @@ def fig_distribution(d, boot):
                 else:
                     syn = (sub[f"khat_syn_{a}_{RANGE}"] == sub[f"khat_real_{a}_{RANGE}"]).groupby(sub.sep).mean()
                     ba = bsub[bsub.algo == a]
-                    ref = (ba[f"khat_boot_{RANGE}"] == ba[f"khat_real_{RANGE}"]).groupby(ba.sep).mean()
+                    ref = (ba[khat] == ba[f"khat_real_{RANGE}"]).groupby(ba.sep).mean()
                 ax.plot(x, syn.reindex(SEPS).values, "-o", color=col, lw=1.2, ms=3, zorder=3)
                 ax.plot(x, ref.reindex(SEPS).values, ":", color=col, lw=1.2, marker="o", ms=2.5,
                         mfc="white", zorder=3)
