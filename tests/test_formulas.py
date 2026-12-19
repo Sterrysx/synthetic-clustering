@@ -11,7 +11,8 @@ import json
 import numpy as np
 import pandas as pd
 import pytest
-from sklearn.metrics import pairwise_distances
+from sklearn.cluster import AgglomerativeClustering
+from sklearn.metrics import pairwise_distances, silhouette_score
 
 from analyze import design, metrics
 
@@ -93,6 +94,22 @@ def test_copyfree_scan_equals_sklearn_without_copies(algo):
     X = np.vstack([rng.normal(m, 1.0, (20, 2)) for m in ((0, 0), (4, 0), (0, 4))])
     scan, free = metrics.sil_scan_boot(X, algo, np.arange(len(X)))
     assert scan == free == metrics.sil_scan(X, algo)
+
+
+def test_ward_scan_matches_separate_fits_with_ties_and_copies():
+    # A square grid has tied distances even after identical rows have merged.
+    rows = np.array([0, 1, 2, 3, 4, 5, 6, 7, 8, 0, 4, 8])
+    X = np.indices((3, 3)).reshape(2, -1).T[rows].astype(float)
+    D = pairwise_distances(X)
+    cuts = dict(metrics._scan_labels(X, "hc"))
+    scan, free = {}, {}
+    for k in range(2, 9):
+        labels = AgglomerativeClustering(n_clusters=k, linkage="ward").fit_predict(X)
+        np.testing.assert_array_equal(cuts[k], labels)
+        scan[k] = silhouette_score(X, labels)
+        free[k] = metrics.sil_copyfree(D, labels, rows)
+    assert metrics.sil_scan(X, "hc") == scan
+    assert metrics.sil_scan_boot(X, "hc", rows) == (scan, free)
 
 
 def test_copyfree_silhouette_leaves_copies_out_of_a():
