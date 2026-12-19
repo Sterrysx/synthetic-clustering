@@ -56,7 +56,7 @@ def outputs():
         files["manuscript"] = [PAPER / f"{doc}.pdf" for doc in ("main", "supplementary")]
     else:
         files["split"] = [results_dir("proper") / "arm_split.json", PAPER / "tables/tabS_arms.tex"]
-        files["case-table"] = [PAPER / "tables/tab_case_nonproper.tex"]
+        files["case-table"] = [PAPER / f"tables/{t}_nonproper.tex" for t in ("tab_case", "tabS_orders")]
     return files
 
 
