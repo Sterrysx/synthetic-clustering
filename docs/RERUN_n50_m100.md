@@ -4,6 +4,18 @@ This check uses 50 original replicates and 100 synthetic draws per
 scenario. The total stays at 720,000 pairs. Allow about 22 GB for the
 synthetic files. Use a fresh copy on a disk with enough space.
 
+This run uses seed base 10016 and bootstrap seed 20261001. The main
+study uses 16 and 20260929. The bootstrap seed is the first entry in
+each Python seed vector. R starts a new shuffle and draws new scenario
+seeds with `set.seed(10016)`. None of the 144 seeds occur in the main
+study's `results/scenario_index.csv`. Keep that file for the filename
+order (`g`) only. Stage 02 checks this order and ignores `scenario_seed`.
+
+The synthesis seed is `base + g * 10000000 + r * 100000 + offset + d`.
+The last five digits in the main study are 00017–01016 (proper) or
+50017–51016 (nonproper). Here they are 10017–10116 (proper). These
+ranges stay separate for every scenario and replicate.
+
 Run from the root of the committed study. The commands copy only code,
 configuration and the seed index. All generated files stay in the copy.
 
@@ -23,7 +35,7 @@ from pathlib import Path
 
 path = Path("config.json")
 design = json.loads(path.read_text())
-design["simulation"].update(n=50, m=100)
+design["simulation"].update(n=50, m=100, random_seed_base=10016, bootstrap_seed=20261001)
 path.write_text(json.dumps(design, indent=2))
 PY
 make 01 02 04 05

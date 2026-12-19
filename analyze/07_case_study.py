@@ -26,7 +26,7 @@ from .design import ARM, WORKERS, require, results_dir
 
 FEATS = ["glucose", "insulin", "sspg"]
 K_CLIN = 3
-SEED = 20260930
+from .design import CASE_BOOTSTRAP_SEED as SEED
 ORDERS = (
     "glucose-sspg-insulin",
     "insulin-glucose-sspg",

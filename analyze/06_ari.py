@@ -26,10 +26,9 @@ Writes: results/ari_pairs.parquet and results/ari_boot.parquet.
 from .metrics import ALGOS, fit, load_original, load_synthetic, nearest
 from .checkpoint import ScenarioStore, merge, run_stage, stage_parser
 from .design import KEYS, N_SYN, RESULTS_DIR, bootstrap_indices, unit_tag
+from .design import BOOTSTRAP_B as B
 
 from sklearn.metrics import adjusted_rand_score
-
-B = 30
 
 
 def unit(u, draws=None, bs=None):

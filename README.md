@@ -73,8 +73,12 @@ Use a fresh copy and dataset root when changing the design.
 
 ## Inputs and outputs
 
-`config.json` sets the design. `results/scenario_index.csv` records the
-scenario seeds and order. The synthetic seed is
+`config.json` sets the grid, simulation and case synthesis seeds, CART
+minimum leaf size, and simulation bootstrap seed and count. The two arms
+share the case bootstrap seed (`case_study.seed_proper`).
+`results/scenario_index.csv` records the main study's scenario seeds and
+order. The n = 50 check uses its own seeds and the same filename order.
+The main study's synthetic seed is
 `16 + g × 10000000 + r × 100000 + offset + d`. Here g is the one-based
 ICU sort position, r the replicate and d the draw. The offset is zero
 for proper synthesis and 50,000 for nonproper synthesis.

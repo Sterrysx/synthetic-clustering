@@ -43,7 +43,7 @@ _SD_RE = re.compile(
     r"SD_cart_(N\d+_p(\d+)_k(\d+)_rho[\d.]+_sep[\d.]+_\w+?)_syn\d+\.parquet"
 )
 _OD_MAP = {os.path.basename(f): f for f in glob.glob(str(ORIGINAL_DIR / "*.parquet"))}
-_SAMPLE_SEED = 20260929
+_SAMPLE_SEED = 20260929  # Selects files for timing only. Study results are unchanged.
 _SAMPLE_SIZE = 3000
 _BENCH_OD = "OD_N1000_p10_k4_rho0.4_sep6_normal.parquet"
 

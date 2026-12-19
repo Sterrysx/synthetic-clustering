@@ -11,13 +11,16 @@ source(file.path(dirname(script), "common.R"))
 main <- function() {
   # 1. Reserve separate seed ranges and output directories for the two arms.
   limit_threads()
-  simulation <- read_config("synthpop")$simulation
+  config <- read_config("synthpop")
+  simulation <- config$simulation
   m <- simulation$m
-  if (m > 50000L) {
-    stop("m = ", m, " exceeds 50000: the two arms would share seeds", call. = FALSE)
+  offset <- simulation$nonproper_seed_offset
+  stride <- simulation$replicate_seed_stride
+  if (m > offset || offset + m > stride || simulation$n * stride > simulation$scenario_seed_stride) {
+    stop("Synthesis seeds overlap across arms, replicates or scenarios", call. = FALSE)
   }
   arm_dir <- if (ARM_PROPER) "synthetic" else "synthetic_nonproper"
-  arm_offset <- if (ARM_PROPER) 0L else 50000L
+  arm_offset <- if (ARM_PROPER) 0L else offset
   cat(sprintf("[INFO] arm:       %s (proper = %s, seed offset %d)\n",
               ARM, ARM_PROPER, arm_offset))
 
@@ -29,7 +32,7 @@ main <- function() {
 
   # 3. Queue each draw and run the pool.
   queue <- new_queue(file.path(DATA_ROOT, "data", arm_dir),
-                     base_seed = simulation$random_seed_base,
+                     simulation = simulation, minbucket = config$cart_minbucket,
                      proper = ARM_PROPER, arm_offset = arm_offset)
   plan_draws(queue, od_files, m)
   run_pool(queue, "synthetic_worker.R", total)
@@ -50,7 +53,7 @@ original_files <- function(input_dir) {
 # PRE: od_files is in seed order. POST: Shuffling affects only the task order.
 plan_draws <- function(queue, od_files, m) {
   task_i <- 1L
-  set.seed(999)
+  set.seed(999)  # Only shuffles tasks. Each draw has its own seed.
   shuffled_od <- sample(od_files)
   for (od_path in shuffled_od) {
     g <- match(od_path, od_files)

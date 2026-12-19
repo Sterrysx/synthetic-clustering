@@ -33,6 +33,18 @@ read_config <- function(package) {
   jsonlite::fromJSON(path)
 }
 
+# PRE: The input columns are in synthesis order. POST: Return one CART draw.
+synthesize_cart <- function(od, seed, proper, minbucket) {
+  # synthpop evaluates CART options in its own scope. Pass their values.
+  invisible(capture.output({
+    draw <- suppressMessages(suppressWarnings(do.call(synthpop::syn, list(
+      data = od, method = "cart", m = 1, seed = seed, print.flag = FALSE,
+      proper = proper, cart.minbucket = minbucket
+    ))))
+  }))
+  draw$syn
+}
+
 # POST: Return the Arrow codec name or fail before starting the pool.
 parquet_codec <- function() {
   codec <- Sys.getenv("SYNTHCLUST_PARQUET_CODEC", unset = "uncompressed")

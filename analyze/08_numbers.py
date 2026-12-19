@@ -18,6 +18,7 @@ import json
 from .metrics import ALGOS
 from .design import (ARM, ARMS, BASE_SEED, FIDELITY_RESULTS, KEYS, N_DATASETS,
                      RESULTS_DIR, SCEN, main_arm_only, require, results_dir)
+from .design import BOOTSTRAP_B as ARI_B
 
 import numpy as np
 import pandas as pd
@@ -27,7 +28,6 @@ from statsmodels.stats.anova import anova_lm
 
 RANGES = ("full", "capped")
 FACTOR_ORDER = ["sep", "k", "p", "rho", "distribution"]
-ARI_B = 30
 SPLIT_METRICS = ("ag", "rr", "ari", "mcd", "mvd", "dgini", "rvd")
 
 FULLRANGE_DESC = (
@@ -60,7 +60,7 @@ ARI_DESC = (
     "         (agreement of two partitions, corrected for chance; 1 = the same partition).\n"
     "ARI does not depend on how the clusters are labelled. ARI0 is the same quantity\n"
     "with X_S replaced by a bootstrap resample of X_R. It uses the same resamples as\n"
-    "bootstrap_null.py (seed [20260929, s, r, b], b = 0..B-1). \"ceiling\" is the ARI\n"
+    f"bootstrap_null.py (seed [{BASE_SEED}, s, r, b], b = 0..B-1). \"ceiling\" is the ARI\n"
     "between L_R and the assignment of X_R to its own cluster means. It is 1 for\n"
     "k-means; for Ward it can be below 1, because a Ward cluster need not hold exactly\n"
     "the points nearest to its mean."

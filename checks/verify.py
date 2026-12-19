@@ -8,7 +8,6 @@ Reads:   config.json, data/original/*.parquet, data/synthetic/*.parquet
 Writes:  Nothing, unless --delete removes bad or stray temporary files.
 """
 import argparse
-import json
 import sys
 from pathlib import Path
 
@@ -16,18 +15,18 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 from analyze.design import (
-    CONFIG,
     GRID_SCEN,
+    N_OBS,
     N_SYN,
     ORIGINAL_DIR,
+    REPS,
     SYNTHETIC_DIR,
     scenario_tag,
 )
 
 
 def expected_rows() -> int:
-    cfg = json.loads(Path(CONFIG).read_text())["simulation"]
-    return cfg["N"] * cfg["n"]
+    return N_OBS * len(REPS)
 
 
 def expected_names(folder: Path) -> set[str]:

@@ -1,15 +1,32 @@
-"""The code and its docs hold no local paths, so the repository can be published as is.
+"""Offline checks for the study source and documentation.
 
     uv run python -m pytest tests/ -q
 """
+import json
 import re
 import subprocess
 
-from analyze.design import REPO
+from analyze.design import CONFIG, REPO
 
 PRIVATE = re.compile(r"/home/|~/Desktop|ml-research|markov-tfg|claude-science")
 ROOTS = ("simulate/", "analyze/", "checks/", "tests/", "docs/", "README.md", "Makefile",
          "config.json", "pyproject.toml")
+
+
+def test_n50_recipe_uses_separate_seed_ranges():
+    recipe = (REPO / "docs/RERUN_n50_m100.md").read_text()
+    update = re.search(r"update\(n=50, m=100, random_seed_base=(\d+), bootstrap_seed=(\d+)\)", recipe)
+    assert update
+    base, bootstrap = map(int, update.groups())
+    main = json.loads(CONFIG.read_text())["simulation"]
+    assert bootstrap != main["bootstrap_seed"]
+    # g and r contribute only multiples of the replicate stride.
+    stride = main["replicate_seed_stride"]
+    assert main["scenario_seed_stride"] % stride == 0
+    fresh = {(base + d) % stride for d in range(1, 101)}
+    for offset in (0, main["nonproper_seed_offset"]):
+        start = main["random_seed_base"] + offset
+        assert fresh.isdisjoint((start + d) % stride for d in range(1, main["m"] + 1))
 
 
 def test_no_local_paths():

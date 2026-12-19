@@ -1,7 +1,7 @@
 # Purpose: Synthesize the Reaven & Miller (1979) diabetes data in all six variable orders.
 # Usage:   Rscript simulate/03_case_study.R [M]
 #          SYNTHCLUST_ARM=nonproper Rscript simulate/03_case_study.R [M]
-# Reads:   rrcov::diabetes, SYNTHCLUST_ARM and optional SYNTHCLUST_RESULTS.
+# Reads:   config.json, rrcov::diabetes, SYNTHCLUST_ARM and optional SYNTHCLUST_RESULTS.
 #          The nonproper arm validates results/case_study/diabetes_original.csv.
 # Writes:  results/case_study/diabetes_original.csv (proper arm only),
 #          diabetes_synthetic[suffix].csv, diabetes_synthetic[suffix]_<order>.csv
@@ -27,8 +27,10 @@ ORDERS <- list(
 
 main <- function() {
   # 1. Parse draw count and arm settings.
-  M <- parse_draws()
-  base_seed <- if (ARM_PROPER) 20260930L else 20360930L
+  config <- read_config("synthpop")
+  case <- config$case_study
+  M <- parse_draws(case$m)
+  base_seed <- if (ARM_PROPER) case$seed_proper else case$seed_nonproper
   suffix <- if (ARM_PROPER) "" else "_nonproper"
   out_dir <- case_dir()
   dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
@@ -42,7 +44,7 @@ main <- function() {
     order <- ORDERS[[i]]
     tag <- paste(order, collapse = "-")
     t0 <- Sys.time()
-    sd <- synthesize_order(od0, order, M, base_seed)
+    sd <- synthesize_order(od0, order, M, base_seed, config$cart_minbucket)
     elapsed <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
     order_path <- file.path(out_dir, sprintf("diabetes_synthetic%s_%s.csv", suffix, tag))
     if (i == 1L) {
@@ -58,9 +60,9 @@ main <- function() {
   }
 }
 
-parse_draws <- function() {
+parse_draws <- function(default) {
   args <- commandArgs(trailingOnly = TRUE)
-  if (!length(args)) return(1000L)
+  if (!length(args)) return(default)
   M <- suppressWarnings(as.integer(args[1]))
   if (is.na(M) || M < 1L) {
     stop("M must be a positive integer, got: ", args[1], call. = FALSE)
@@ -92,17 +94,11 @@ prepare_original <- function(out_dir) {
 }
 
 # Keep the clinical class last in every synthesis order and restore column order.
-synthesize_order <- function(od0, order, M, base_seed) {
+synthesize_order <- function(od0, order, M, base_seed, minbucket) {
   od <- od0[, c(order, "group")]
   draws <- vector("list", M)
   for (m in seq_len(M)) {
-    invisible(capture.output({
-      s <- suppressMessages(suppressWarnings(
-        syn(od, method = "cart", m = 1, seed = base_seed + m, print.flag = FALSE,
-            proper = ARM_PROPER, cart.minbucket = 10)
-      ))
-    }))
-    x <- s$syn[, COLS]
+    x <- synthesize_cart(od, base_seed + m, ARM_PROPER, minbucket)[, COLS]
     x$syn <- m
     draws[[m]] <- x
   }

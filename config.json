@@ -3,8 +3,19 @@
     "N": 1000,
     "n": 5,
     "m": 1000,
-    "random_seed_base": 16
+    "random_seed_base": 16,
+    "scenario_seed_stride": 10000000,
+    "replicate_seed_stride": 100000,
+    "nonproper_seed_offset": 50000,
+    "bootstrap_seed": 20260929,
+    "bootstrap_B": 30
   },
+  "case_study": {
+    "m": 1000,
+    "seed_proper": 20260930,
+    "seed_nonproper": 20360930
+  },
+  "cart_minbucket": 10,
   "parameters": {
     "p": [2, 5, 10],
     "k": [2, 3, 4],

@@ -54,6 +54,21 @@ def test_bootstrap_seed():
     assert idx[:6].tolist() == [886, 515, 918, 346, 170, 682]
 
 
+def test_main_study_seeds_and_draw_counts():
+    config = json.loads(design.CONFIG.read_text())
+    sim = config["simulation"]
+    case = config["case_study"]
+    assert sim["random_seed_base"] == 16
+    assert sim["scenario_seed_stride"] == 10_000_000
+    assert sim["replicate_seed_stride"] == 100_000
+    assert sim["nonproper_seed_offset"] == 50_000
+    assert design.BOOTSTRAP_B == import_module("analyze.06_ari").B == numbers.ARI_B == 30
+    assert case["seed_proper"] == import_module("analyze.07_case_study").SEED == 20260930
+    assert case["seed_nonproper"] == 20360930
+    assert case["m"] == 1000
+    assert config["cart_minbucket"] == 10
+
+
 def test_scenario_index_table_matches_the_code():
     t = pd.read_csv(design.REPO / "results" / "scenario_index.csv")
     u = pd.DataFrame(design.unit_list(), columns=["s", *design.KEYS])

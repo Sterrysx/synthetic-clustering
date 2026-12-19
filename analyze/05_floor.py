@@ -97,7 +97,8 @@ def main():
     # 1. Select the calculation and expected rows per unit.
     parser = stage_parser(__doc__)
     parser.add_argument("stage", choices=["boot", "relative", "selftest"])
-    parser.add_argument("--B", type=int, default=30, help="resamples per dataset")
+    from .design import BOOTSTRAP_B
+    parser.add_argument("--B", type=int, default=BOOTSTRAP_B, help="resamples per dataset")
     parser.add_argument("--draws", type=int, default=N_SYN, help="synthetic draws per dataset")
     args = parser.parse_args()
     if args.stage == "selftest":
