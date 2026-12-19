@@ -7,9 +7,12 @@ Reads:   results/case_study/diabetes_original.csv and the synthetic CSV files
          for the selected arm (or the single file passed via --synth).
 Writes:  results/case_study/diabetes_draws<tag>.csv and
          results/case_study/diabetes_summary<tag>.json for each analysed file.
+
+RVD compares the clusters in within-class SD coordinates: each scaled coordinate is
+divided by its pooled SD within the original's three clinical classes.
 """
 from .metrics import (ALGOS, KMAX, argmax_upto, compare_ext, fit, nearest,
-                      reference, sil_scan, sil_scan_boot)
+                      reference, sil_scan, sil_scan_boot, within_sd)
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
@@ -51,7 +54,7 @@ def _one(job):
             scan = free = sil_scan(X, al)
         else:
             scan, free = sil_scan_boot(X, al, idx)
-        mcd, mvd, dg, rvd, _, sils = compare_ext(_G["refs"][al], X, K_CLIN, al)
+        mcd, mvd, dg, rvd, _, _, sils = compare_ext(_G["refs"][al], X, K_CLIN, al)
         tl = nearest(_G["Xr"], X, fit(X, K_CLIN, al), K_CLIN)
         rows.append(dict(
             kind=kind, draw=i, algo=al, khat=argmax_upto(free, KMAX),
@@ -88,12 +91,14 @@ def resolve_targets(synth, tag):
 
 
 def fit_original(od):
-    """Scale original features and compute reference partitions, ceilings and scans."""
+    """Scale original features and compute reference partitions, ceilings and scans.
+    The references carry w, the within-class SD of each scaled coordinate."""
     sc = StandardScaler().fit(od[FEATS].values)
     Xr = sc.transform(od[FEATS].values)
-    refs = {al: reference(Xr, K_CLIN, al) for al in ALGOS}
-    ref_lab = {al: fit(Xr, K_CLIN, al) for al in ALGOS}
     clin = od.group.astype("category").cat.codes.values
+    w = within_sd(Xr, clin)
+    refs = {al: reference(Xr, K_CLIN, al, w) for al in ALGOS}
+    ref_lab = {al: fit(Xr, K_CLIN, al) for al in ALGOS}
     ceil = {}
     orig = {}
     for al in ALGOS:
