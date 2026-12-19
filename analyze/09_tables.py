@@ -8,8 +8,8 @@ Reads:   results/fullrange_summary.json, results/bootstrap_summary.json,
 Writes:  results/bootstrap_results_tables.md (active arm), manuscript/supp_table.tex,
          manuscript/tables/tab_{factors,null,floor,case}.tex,
          manuscript/tables/tabS_{null_capped,floor,scalefree,range,collapse,
-         baseline,ari,orders,n50}.tex; arm stages write tabS_arms.tex and
-         tab_case_nonproper.tex.
+         baseline,ari,orders,n50}.tex; arm stages write tabS_arms.tex,
+         tab_case_nonproper.tex and tabS_orders_nonproper.tex.
 """
 import argparse
 import json
@@ -25,7 +25,7 @@ RANGES = ("full", "capped")
 SEPS = [0.1, 2, 6, 10]
 FACTOR_ORDER = ["sep", "k", "p", "rho", "distribution"]
 TAB = REPO / "manuscript" / "tables"
-CASE_DIR = REPO / "results" / "case_study"
+CASE_DIR = results_dir("proper") / "case_study"
 WH = ["comparison", "n", "n(+)", "n(-)", "ties", "mean diff", "W", "p"]
 SPLIT_METRICS = ("ag", "rr", "ari", "mcd", "mvd", "dgini", "rvd")
 SPLIT_LABEL = dict(ag="AG", rr="RR", ari="ARI", mcd="MCD", mvd="MVD",
@@ -35,6 +35,7 @@ CASE_ORDERS = [
     "insulin-sspg-glucose", "sspg-glucose-insulin", "sspg-insulin-glucose",
 ]
 CASE_VAR_ABBR = {"glucose": "G", "insulin": "I", "sspg": "S"}
+ARM_TAGS = ("", "_nonproper")  # case tags that have all six orders; others name one order
 
 
 # ---- number formatters -----------------------------------------------------
@@ -546,16 +547,20 @@ def tab_case(tag=""):
     print(f"[tables] wrote {dest}", flush=True)
 
 
-def tab_orders():
-    """Supplementary table: six synthesis orders of the diabetes case study."""
+def tab_orders(tag=""):
+    """Six synthesis orders of the diabetes case study -> tabS_orders<tag>.tex.
+
+    tag "" reads the proper summaries, "_nonproper" the non-proper ones.
+    """
     L = [r"\begin{tabular}{llrrrrrrr}", r"\toprule",
          r"Order & Method & AG & \multicolumn{6}{c}{Excess over the bootstrap null} \\",
          r"\cmidrule(lr){4-9}",
          r" & & & AG & ARI & MCD & MVD & $\Delta G$ & RVD \\", r"\midrule"]
     for i, o in enumerate(CASE_ORDERS):
-        path = CASE_DIR / ("diabetes_summary.json" if i == 0 else f"diabetes_summary_{o}.json")
-        S = json.loads(require(path).read_text())
-        lab = "--".join(CASE_VAR_ABBR[v] for v in o.split("-")) + (" (main text)" if i == 0 else "")
+        name = f"diabetes_summary{tag}.json" if i == 0 else f"diabetes_summary{tag}_{o}.json"
+        S = json.loads(require(CASE_DIR / name).read_text())
+        lab = "--".join(CASE_VAR_ABBR[v] for v in o.split("-"))
+        lab += " (main text)" if i == 0 and not tag else ""
         for j, (a, an) in enumerate((("km", "$k$-means"), ("hc", "Ward"))):
             e = S["algos"][a]
             vals = " & ".join(_f3_minus(e[m]["excess"])
@@ -564,17 +569,31 @@ def tab_orders():
         if i < len(CASE_ORDERS) - 1:
             L.append(r"\addlinespace")
     L += [r"\bottomrule", r"\end{tabular}"]
-    dest = TAB / "tabS_orders.tex"
+    dest = TAB / f"tabS_orders{tag}.tex"
     dest.write_text("\n".join(L) + "\n")
     print(f"[tables] wrote {dest}", flush=True)
 
 
+def _count_stratum(I, g):
+    """Count-null cell for g = "all", a family ("gamma") or "sep=<s>,<family>"."""
+    if g == "all":
+        return I["overall"]
+    if "," not in g:
+        return I["by_distribution"][f"distribution={g}"]
+    sep, fam = g.split(",")
+    return I["by_sep_x_distribution"][f"{sep},distribution={fam}"]
+
+
 def tab_n50():
-    """Supplementary table: n = 5, m = 1000 beside n = 50, m = 100."""
-    B = {5: json.loads(require(REPO / "results/bootstrap_summary.json").read_text()),
-         50: json.loads(require(REPO / "results/n50_m100/bootstrap_summary.json").read_text())}
-    cnt = lambda n, g: (B[n]["item1_count_null"]["full"]["overall"] if g == "all"
-                        else B[n]["item1_count_null"]["full"]["by_distribution"][f"distribution={g}"])
+    """Supplementary table: n = 5, m = 1000 beside n = 50, m = 100.
+
+    Rows: AG and AG excess overall and by family, AG by family x sigma,
+    then the geometric and scale-free excesses.
+    """
+    base = results_dir("proper")
+    B = {5: json.loads(require(base / "bootstrap_summary.json").read_text()),
+         50: json.loads(require(base / "n50_m100" / "bootstrap_summary.json").read_text())}
+    cnt = lambda n, g: _count_stratum(B[n]["item1_count_null"]["full"], g)
     wil = lambda n, g, t: B[n]["item1_count_null"]["full"]["wilcoxon_144_scenario_means"][g][t]["p"]
     geo = lambda n: B[n]["item2_geometric_floor"]["overall"]
     gwil = lambda n, m: B[n]["item2_geometric_floor"]["wilcoxon_144_scenario_means"][m]["excess_km_vs_excess_hc"]["p"]
@@ -585,6 +604,13 @@ def tab_n50():
     for grp, lab in (("all", "all"), ("gamma", "Gamma"), ("normal", "Normal")):
         rows.append((f"AG ({lab})", lambda n, g=grp: (cnt(n, g)["ag_km"], cnt(n, g)["ag_hc"], wil(n, g, "AG_km_vs_AG_hc"))))
         rows.append((f"AG excess ({lab})", lambda n, g=grp: (cnt(n, g)["ex_km"], cnt(n, g)["ex_hc"], wil(n, g, "excess_km_vs_excess_hc"))))
+    rows.append(None)
+    for fam, lab in (("gamma", "Gamma"), ("normal", "Normal")):
+        for sep in SEPS:
+            g = f"sep={sep:g},{fam}"
+            rows.append((rf"AG ({lab}, $\sigma = {sep:g}$)",
+                         lambda n, g=g: (cnt(n, g)["ag_km"], cnt(n, g)["ag_hc"], wil(n, g, "AG_km_vs_AG_hc"))))
+    rows.append(None)
     for m, lab in (("mcd", "MCD"), ("mvd", "MVD"), ("dgini", r"$\Delta G$")):
         rows.append((f"{lab} excess", lambda n, m=m: (geo(n)[f"ex_{m}_km"], geo(n)[f"ex_{m}_hc"], gwil(n, m))))
     rows.append(("RVD excess", lambda n: (rvd(n)["ex_rvd_km"], rvd(n)["ex_rvd_hc"], rwil(n))))
@@ -593,12 +619,14 @@ def tab_n50():
          r" & \multicolumn{3}{c}{$n = 5$, $m = 1000$} & \multicolumn{3}{c}{$n = 50$, $m = 100$} \\",
          r"\cmidrule(lr){2-4}\cmidrule(lr){5-7}",
          r"Quantity & $k$-means & Ward & $p$ & $k$-means & Ward & $p$ \\", r"\midrule"]
-    for i, (lab, fn) in enumerate(rows):
+    for row in rows:
+        if row is None:
+            L.append(r"\addlinespace")
+            continue
+        lab, fn = row
         a, b = fn(5), fn(50)
         L.append(f"{lab} & {_f3_minus(a[0])} & {_f3_minus(a[1])} & {_pv_sci(a[2])} & "
                  f"{_f3_minus(b[0])} & {_f3_minus(b[1])} & {_pv_sci(b[2])} \\\\")
-        if i in (5,):
-            L.append(r"\addlinespace")
     L += [r"\bottomrule", r"\end{tabular}"]
     dest = TAB / "tabS_n50.tex"
     dest.write_text("\n".join(L) + "\n")
@@ -672,10 +700,13 @@ def main(argv=None):
         return
     if args.stage == "case":
         tab_case(args.tag)
+        if args.tag in ARM_TAGS:
+            tab_orders(args.tag)
         return
     if args.stage == "arms":
         tab_arms()
         tab_case("_nonproper")
+        tab_orders("_nonproper")
         return
 
     # 3. Write the proper Markdown appendix and all proper LaTeX tables.

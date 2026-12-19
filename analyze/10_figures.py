@@ -11,8 +11,9 @@ Writes:  manuscript/figures/<name>.{pdf,png} for fig_normal, fig_gamma,
 import json
 
 from .metrics import fit
-from .design import (FIDELITY_RESULTS, FIGURES_DIR, ORIGINAL_DIR, REPO,
-                     RESULTS_DIR, SYNTHETIC_DIR, main_arm_only, require)
+from .design import (FIDELITY_RESULTS, FIGURES_DIR, ORIGINAL_DIR,
+                     RESULTS_DIR, SYNTHETIC_DIR, main_arm_only, require,
+                     results_dir)
 
 import matplotlib as mpl
 mpl.use("Agg")
@@ -33,7 +34,7 @@ SEPS = [0.1, 2, 6, 10]
 SCEN = ["sep", "p", "k", "rho", "distribution"]
 RANGE = "full"                    # primary candidate range {2,...,8}
 FIG_REP, FIG_DRAW = 1, 1          # replicate and synthetic draw shown in Figs 1-2
-CASE_DIR = REPO / "results" / "case_study"
+CASE_DIR = results_dir("proper") / "case_study"
 CASE_DRAW = 1
 
 
