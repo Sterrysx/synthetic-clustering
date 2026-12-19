@@ -9,7 +9,7 @@ Writes:  results/case_study/diabetes_draws<tag>.csv and
          results/case_study/diabetes_summary<tag>.json for each analysed file.
 """
 from .metrics import (ALGOS, KMAX, argmax_upto, compare_ext, fit, nearest,
-                      reference, sil_scan)
+                      reference, sil_scan, sil_scan_boot)
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
@@ -42,14 +42,20 @@ def _init(Xr, refs, ref_lab, clin):
 
 
 def _one(job):
-    kind, i, X = job
+    """Score one draw or resample. A resample passes its row indices, and its khat
+    then uses the copy-free silhouette; khat_with_copies keeps sklearn's."""
+    kind, i, X, idx = job
     rows = []
     for al in ALGOS:
-        scan = sil_scan(X, al)
+        if idx is None:
+            scan = free = sil_scan(X, al)
+        else:
+            scan, free = sil_scan_boot(X, al, idx)
         mcd, mvd, dg, rvd, _, sils = compare_ext(_G["refs"][al], X, K_CLIN, al)
         tl = nearest(_G["Xr"], X, fit(X, K_CLIN, al), K_CLIN)
         rows.append(dict(
-            kind=kind, draw=i, algo=al, khat=argmax_upto(scan, KMAX),
+            kind=kind, draw=i, algo=al, khat=argmax_upto(free, KMAX),
+            khat_with_copies=argmax_upto(scan, KMAX),
             mcd=mcd, mvd=mvd, dgini=dg, rvd=rvd, sil=sils,
             ari=adjusted_rand_score(_G["lab"][al], tl),
             ari_clin=adjusted_rand_score(_G["clin"], tl),
@@ -95,22 +101,30 @@ def fit_original(od):
         ceil[al] = dict(
             ari_ceiling=float(adjusted_rand_score(ref_lab[al], nl)),
             ari_clin_original=float(adjusted_rand_score(clin, ref_lab[al])),
+            ari_clin_original_transferred=float(adjusted_rand_score(clin, nl)),
         )
         scan = sil_scan(Xr, al)
         orig[al] = dict(khat=argmax_upto(scan, KMAX), scan=scan)
     return sc, Xr, refs, ref_lab, clin, ceil, orig
 
 
-def mcnemar_ag(draws, kind):
-    K = draws[(draws.kind == kind) & (draws.algo == "km")].sort_values("draw").ag.values
-    H = draws[(draws.kind == kind) & (draws.algo == "hc")].sort_values("draw").ag.values
+def mcnemar_ag(draws, kind, col="ag"):
+    """Paired k-means vs Ward test of the per-draw indicator `col` of one kind."""
+    K = draws[(draws.kind == kind) & (draws.algo == "km")].sort_values("draw")[col].values
+    H = draws[(draws.kind == kind) & (draws.algo == "hc")].sort_values("draw")[col].values
     n10 = int(((K == 1) & (H == 0)).sum())
     n01 = int(((K == 0) & (H == 1)).sum())
     p = float(binomtest(n10, n10 + n01).pvalue) if n10 + n01 else 1.0
-    return dict(km_only=n10, hc_only=n01, p=p)
+    return dict(test="exact McNemar: two-sided binomial test on discordant draws",
+                km=float(K.mean()), hc=float(H.mean()), km_only=n10, hc_only=n01, p=p)
 
 
 def summarize_order(od, sd, draws, synth_name, orig, ceil, B, elapsed):
+    """Summary of one synthesis order. Bootstrap khat, ag, rr and mcnemar_ag0 use the
+    copy-free silhouette; *_with_copies keep sklearn's silhouette on the resample.
+    mcnemar_ag_km_vs_hc is the paired k-means vs Ward AG test of this order.
+    ari_clin_original_transferred scores the original partition after the
+    nearest-centroid transfer, like the synthetic and bootstrap ari_clin."""
     orig_rows = set(map(tuple, od[FEATS].values))
     share_copied = float(np.mean([tuple(r) in orig_rows for r in sd[FEATS].values]))
     summ = dict(
@@ -128,9 +142,12 @@ def summarize_order(od, sd, draws, synth_name, orig, ceil, B, elapsed):
             sil_scan_original={int(k): float(v) for k, v in orig[al]["scan"].items()},
             khat_dist_syn=S.khat.value_counts(normalize=True).sort_index().round(4).to_dict(),
             khat_dist_boot=Bt.khat.value_counts(normalize=True).sort_index().round(4).to_dict(),
+            khat_dist_boot_with_copies=Bt.khat_with_copies.value_counts(
+                normalize=True).sort_index().round(4).to_dict(),
         )
         entry.update(ceil[al])
-        for met in ("ag", "rr", "mcd", "mvd", "dgini", "rvd", "ari", "ari_clin"):
+        for met in ("ag", "ag_with_copies", "rr", "rr_with_copies", "mcd", "mvd", "dgini",
+                    "rvd", "ari", "ari_clin"):
             s, b = S[met].values, Bt[met].values
             entry[met] = dict(
                 syn=float(s.mean()), boot=float(b.mean()),
@@ -141,19 +158,22 @@ def summarize_order(od, sd, draws, synth_name, orig, ceil, B, elapsed):
         summ["algos"][al] = entry
     summ["mcnemar_ag_km_vs_hc"] = mcnemar_ag(draws, "syn")
     summ["mcnemar_ag0_km_vs_hc"] = mcnemar_ag(draws, "boot")
+    summ["mcnemar_ag0_km_vs_hc_with_copies"] = mcnemar_ag(draws, "boot", "ag_with_copies")
     return summ
 
 
 def run_order(ex, case_dir, synth_name, tag, od, sc, boot_rows, orig, ceil, B):
     sd = pd.read_csv(require(case_dir / synth_name))
-    jobs = [("syn", m, sc.transform(g[FEATS].values)) for m, g in sd.groupby("syn")]
+    jobs = [("syn", m, sc.transform(g[FEATS].values), None) for m, g in sd.groupby("syn")]
     t0 = time.time()
     syn_rows = [r for rs in ex.map(_one, jobs, chunksize=8) for r in rs]
     draws = pd.DataFrame(syn_rows + boot_rows)
     for al in ALGOS:
         draws.loc[draws.algo == al, "khat_real"] = orig[al]["khat"]
     draws["ag"] = (draws.khat == draws.khat_real).astype(int)
+    draws["ag_with_copies"] = (draws.khat_with_copies == draws.khat_real).astype(int)
     draws["rr"] = (draws.khat == K_CLIN).astype(int)
+    draws["rr_with_copies"] = (draws.khat_with_copies == K_CLIN).astype(int)
     draws.to_csv(case_dir / f"diabetes_draws{tag}.csv", index=False)
 
     summ = summarize_order(od, sd, draws, synth_name, orig, ceil, B, time.time() - t0)
@@ -175,7 +195,8 @@ def main():
     sc, Xr, refs, ref_lab, clin, ceil, orig = fit_original(od)
     rng = np.random.default_rng(SEED)
     N = len(Xr)
-    boot_jobs = [("boot", b, Xr[rng.integers(0, N, N)]) for b in range(args.B)]
+    idx = [rng.integers(0, N, N) for _ in range(args.B)]
+    boot_jobs = [("boot", b, Xr[i], i) for b, i in enumerate(idx)]
 
     # 3. Score each requested synthetic file and write draws and summaries.
     with ProcessPoolExecutor(args.workers, initializer=_init,
