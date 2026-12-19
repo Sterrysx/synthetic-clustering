@@ -7,11 +7,13 @@ Writes: results/bootstrap_null.parquet or results/relative_metrics.parquet.
 Both algorithms use the same resample of the scaled original. The pooled
 within-group standard deviation s_w uses the planted groups. MCD_sd divides
 centroid distance by s_w. MVD_pc divides variance distance by dimension p.
+The khat_boot_*_copyfree columns choose k with a silhouette whose a(i) leaves out
+the resample's copies of row i; khat_boot_full and khat_boot_capped keep them.
 """
 from functools import partial
 
 from .metrics import (ALGOS, KMAX, argmax_upto, compare_ext, load_original,
-                      load_synthetic, reference, sil_scan)
+                      load_synthetic, reference, sil_scan, sil_scan_boot)
 from .checkpoint import ScenarioStore, merge, run_stage, stage_parser
 from .design import (FIDELITY_RESULTS, KEYS, N_SYN, RESULTS_DIR, bootstrap_indices,
                      unit_list, unit_tag)
@@ -37,13 +39,15 @@ def boot_unit(u, B, bs=None):
         Xb = Xr[idx]
         n_unique = int(np.unique(idx).size)
         for a in ALGOS:
-            scan = sil_scan(Xb, a)
+            scan, free = sil_scan_boot(Xb, a, idx)
             mcd, mvd, dg, rvd, silr, sils = compare_ext(refs[a], Xb, k, a)
             rows.append(dict(p=p, k=k, rho=rho, sep=sep, distribution=dist, rep=rep,
                              scen_idx=s, b=b, algo=a, n_unique=n_unique,
                              khat_real_full=kr[a][0], khat_real_capped=kr[a][1],
                              khat_boot_full=argmax_upto(scan, KMAX),
                              khat_boot_capped=argmax_upto(scan, cap),
+                             khat_boot_full_copyfree=argmax_upto(free, KMAX),
+                             khat_boot_capped_copyfree=argmax_upto(free, cap),
                              mcd=mcd, mvd=mvd, dgini=dg, rvd=rvd,
                              mvd_pc=mvd / p, mcd_sd=mcd / s_w, s_w=s_w,
                              sil_real=silr, sil_boot=sils))

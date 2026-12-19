@@ -14,7 +14,7 @@ import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans, AgglomerativeClustering
 from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import silhouette_score
+from sklearn.metrics import pairwise_distances, silhouette_score
 from scipy.optimize import linear_sum_assignment
 
 from .design import ORIGINAL_DIR, SYNTHETIC_DIR, scenario_tag
@@ -63,19 +63,65 @@ def fit(X, k, algo):
     return AgglomerativeClustering(n_clusters=k, linkage="ward").fit_predict(X)
 
 
+def _sil(X, labels):
+    """sklearn's mean silhouette, or -inf for a single cluster, which has none."""
+    try:
+        return float(silhouette_score(X, labels))
+    except ValueError:
+        if np.unique(labels).size >= 2:
+            raise
+        return -np.inf
+
+
 def sil_scan(X, algo):
     """Average silhouette width for every candidate k in KMIN..KMAX."""
-    out = {}
+    return {k: _sil(X, fit(X, k, algo)) for k in range(KMIN, KMAX + 1)}
+
+
+def sil_copyfree(D, labels, rows):
+    """Mean silhouette whose a(i) leaves out every copy of row i (equal entries of `rows`).
+
+    PRE:  D is the Euclidean distance matrix of a resample with a zero diagonal, `rows`
+          its resample indices, `labels` has 2 or more clusters and copies share a label.
+    POST: a(i) = (distances to i's cluster) / (n_c - c_i), with c_i copies of i including
+          i; s(i) = 0 when n_c == c_i; b(i) as in sklearn. Without repeated `rows` this
+          equals silhouette_score(X, labels) exactly: it repeats sklearn's operations.
+    """
+    # 1. Encode labels and count the copies of each row.
+    _, lab = np.unique(labels, return_inverse=True)
+    freq = np.bincount(lab)
+    _, first, orig = np.unique(rows, return_index=True, return_inverse=True)
+    assert (lab == lab[first][orig]).all(), "copies of one row fell in different clusters"
+    copies = np.bincount(orig)[orig]
+
+    # 2. Sum distances to each cluster; copies add exactly 0.
+    Dm = np.where(orig[:, None] == orig[None, :], 0.0, D)
+    dist = np.array([np.bincount(lab, weights=d, minlength=freq.size) for d in Dm])
+
+    # 3. a(i) over the non-copies of i's cluster, b(i) the nearest other cluster.
+    own = (np.arange(lab.size), lab)
+    intra = dist[own]
+    dist[own] = np.inf
+    inter = (dist / freq).min(axis=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        intra = intra / (freq[lab] - copies)
+        s = (inter - intra) / np.maximum(intra, inter)
+    # 0/0 for a cluster of copies only (or a singleton) gives NaN, which scores 0.
+    return float(np.mean(np.nan_to_num(s)))
+
+
+def sil_scan_boot(X, algo, rows):
+    """sil_scan of a resample X = Xr[rows] and its copy-free scan, fitting each k once.
+
+    POST: (scan, scan_copyfree), each a dict k -> mean silhouette, -inf for one cluster.
+    """
+    D = pairwise_distances(X)
+    scan, free = {}, {}
     for k in range(KMIN, KMAX + 1):
         labels = fit(X, k, algo)
-        try:
-            out[k] = float(silhouette_score(X, labels))
-        except ValueError:
-            if np.unique(labels).size >= 2:
-                raise
-            # A single cluster has no silhouette.
-            out[k] = -np.inf
-    return out
+        scan[k] = _sil(X, labels)
+        free[k] = sil_copyfree(D, labels, rows) if scan[k] > -np.inf else -np.inf
+    return scan, free
 
 
 def argmax_upto(scan, kmax):
@@ -94,14 +140,12 @@ def gini(sizes):
 
 
 def partition_stats(X, lab, k):
+    """Centroid, mean squared distance to it and size of clusters 0..k-1. PRE: none empty."""
     cen, var, size = [], [], []
     for j in range(k):
         m = lab == j
         if not m.any():
-            cen.append(np.full(X.shape[1], np.nan))
-            var.append(np.nan)
-            size.append(0)
-            continue
+            raise ValueError(f"cluster {j} of {k} is empty")
         pts = X[m]
         c = pts.mean(axis=0)
         cen.append(c)
@@ -111,9 +155,12 @@ def partition_stats(X, lab, k):
 
 
 def reference(Xr, k, a):
-    """Original partition at the planted k."""
+    """Original partition at the planted k. PRE: no cluster has zero variance (RVD divides
+    by it)."""
     lr = fit(Xr, k, a)
     cr, vr, sr = partition_stats(Xr, lr, k)
+    if not (vr > 0).all():
+        raise ValueError(f"a reference cluster has zero variance: {vr}")
     return (cr, vr, sr, float(silhouette_score(Xr, lr)))
 
 
@@ -122,12 +169,12 @@ def compare_ext(ref, Xs, k, algo, with_sil=True):
     cr, vr, sr, silr = ref
     ls = fit(Xs, k, algo)
     cs, vs, ss = partition_stats(Xs, ls, k)
-    cost = np.nan_to_num(np.linalg.norm(cr[:, None, :] - cs[None, :, :], axis=2), nan=1e9)
+    cost = np.linalg.norm(cr[:, None, :] - cs[None, :, :], axis=2)
     ri, ci = linear_sum_assignment(cost)
-    mcd = float(np.nanmean(cost[ri, ci]))
-    mvd = float(np.nanmean(np.abs(vr[ri] - vs[ci])))
+    mcd = float(np.mean(cost[ri, ci]))
+    mvd = float(np.mean(np.abs(vr[ri] - vs[ci])))
     dg = abs(gini(sr) - gini(ss))
-    rvd = float(np.nanmean(np.abs(vs[ci] / vr[ri] - 1.0)))
+    rvd = float(np.mean(np.abs(vs[ci] / vr[ri] - 1.0)))
     sils = float(silhouette_score(Xs, ls)) if with_sil else np.nan
     return mcd, mvd, dg, rvd, silr, sils
 
