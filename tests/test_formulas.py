@@ -36,15 +36,37 @@ def test_argmax_upto_respects_the_cap():
 @pytest.mark.parametrize("algo", metrics.ALGOS)
 def test_compare_ext_on_a_shifted_copy(algo):
     # Three tight, far-apart groups. Shifting the data by c moves every centroid
-    # by c and changes no spread or size: MCD = |c|, MVD = dG = RVD = 0.
+    # by c and changes no spread or size: MCD = |c|, MCD_sd = |c / w|, MVD = dG = RVD = 0.
     rng = np.random.default_rng(0)
     Xr = np.vstack([rng.normal(m, 0.1, (40, 2)) for m in ((0, 0), (10, 0), (0, 10))])
+    w = metrics.within_sd(Xr, np.repeat([0, 1, 2], 40))
     c = np.array([0.3, 0.4])
-    mcd, mvd, dg, rvd, _, _ = metrics.compare_ext(metrics.reference(Xr, 3, algo), Xr + c, 3, algo)
+    ref = metrics.reference(Xr, 3, algo, w)
+    mcd, mvd, dg, rvd, mcd_sd, _, _ = metrics.compare_ext(ref, Xr + c, 3, algo)
     assert mcd == pytest.approx(0.5)
+    assert mcd_sd == pytest.approx(np.linalg.norm(c / w))
     assert mvd == pytest.approx(0.0, abs=1e-12)
     assert dg == 0.0
     assert rvd == pytest.approx(0.0, abs=1e-12)
+
+
+@pytest.mark.parametrize("algo", metrics.ALGOS)
+def test_rvd_and_mcd_sd_ignore_a_stretched_coordinate(algo):
+    # Groups of 4 corners (+-1, +-1) around x = 0 and x = 10: w = (1, 1), variance 2.
+    # The draw has corners (+-1, +-2), variance 5, shifted 0.5 in x: MCD = 0.5,
+    # MVD = 3, dG = 0, RVD = 5/2 - 1 = 1.5, MCD_sd = 0.5. Stretching x by 3 in both
+    # gives w = (3, 1) and keeps RVD and MCD_sd; the old RVD would be 13/10 - 1 = 0.3
+    # and the old MCD_sd 1.5 / sqrt(5).
+    sq = np.array([[-1, -1], [-1, 1], [1, -1], [1, 1]], float)
+    Xr = np.vstack([sq, sq + [10, 0]])
+    Xs = np.vstack([sq * [1, 2], sq * [1, 2] + [10, 0]]) + [0.5, 0]
+    g = np.repeat([0, 1], 4)
+    for a, want in ((1, (0.5, 3.0, 0.0, 1.5, 0.5)), (3, (1.5, 3.0, 0.0, 1.5, 0.5))):
+        f = np.array([a, 1.0])
+        w = metrics.within_sd(Xr * f, g)
+        assert w == pytest.approx(f)
+        got = metrics.compare_ext(metrics.reference(Xr * f, 2, algo, w), Xs * f, 2, algo)
+        assert got[:5] == pytest.approx(want)
 
 
 def test_bootstrap_seed():
@@ -133,7 +155,7 @@ def test_reference_rejects_a_zero_variance_cluster():
     # Five identical points form one cluster with variance 0; RVD would divide by it.
     Xr = np.vstack([np.zeros((5, 2)), np.random.default_rng(2).normal(10, 1, (5, 2))])
     with pytest.raises(ValueError, match="zero variance"):
-        metrics.reference(Xr, 2, "km")
+        metrics.reference(Xr, 2, "km", np.ones(2))
 
 
 def test_case_study_summary_keys(tmp_path):

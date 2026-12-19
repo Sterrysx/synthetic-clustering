@@ -24,7 +24,11 @@ ALGOS = ("km", "hc")
 
 
 def load_original(p, k, rho, sep, dist, rep):
-    """Scaled original replicate. POST: (tag, feature names, fitted scaler, X_R, s_w)."""
+    """Scaled original replicate.
+
+    POST: (tag, feature names, fitted scaler, X_R, w), with w = within_sd(X_R, planted
+          groups). The pooled scalar s_w = sqrt(mean(w**2)).
+    """
     tag = scenario_tag(p, k, rho, sep, dist)
     path = ORIGINAL_DIR / f"OD_{tag}.parquet"
     od = pd.read_parquet(path)
@@ -33,13 +37,23 @@ def load_original(p, k, rho, sep, dist, rep):
     assert not Rr.empty, f"replicate {rep} missing from {path}"
     sc = StandardScaler().fit(Rr[feats].values)
     Xr = sc.transform(Rr[feats].values)
-    g = Rr["group"].values
-    ss = 0.0
+    return tag, feats, sc, Xr, within_sd(Xr, Rr["group"].values)
+
+
+def within_sd(X, g):
+    """Per-coordinate pooled within-group SD.
+
+    PRE:  X is (N, p); g holds the N group labels.
+    POST: w of length p, w_j = sqrt(sum over groups and their rows of
+          (x_ij - group mean_j)^2 / N), every w_j > 0.
+    """
+    ss = np.zeros(X.shape[1])
     for lev in np.unique(g):
-        pts = Xr[g == lev]
-        ss += float(((pts - pts.mean(axis=0)) ** 2).sum())
-    s_w = float(np.sqrt(ss / (Xr.shape[0] * Xr.shape[1])))
-    return tag, feats, sc, Xr, s_w
+        pts = X[g == lev]
+        ss += ((pts - pts.mean(axis=0)) ** 2).sum(axis=0)
+    w = np.sqrt(ss / X.shape[0])
+    assert (w > 0).all(), f"a coordinate has no within-group spread: {w}"
+    return w
 
 
 class MissingReplicate(ValueError):
@@ -169,29 +183,44 @@ def partition_stats(X, lab, k):
     return np.array(cen), np.array(var), np.array(size)
 
 
-def reference(Xr, k, a):
-    """Original partition at the planted k. PRE: no cluster has zero variance (RVD divides
-    by it)."""
+def reference(Xr, k, a, w):
+    """Original partition at the planted k.
+
+    PRE:  w > 0 is the original's within_sd; no cluster has zero variance (RVD divides
+          by it).
+    POST: (centroids, variances, sizes, silhouette) on Xr, then (centroids, variances)
+          of the same partition on Xr / w, then w.
+    """
     lr = fit(Xr, k, a)
     cr, vr, sr = partition_stats(Xr, lr, k)
     if not (vr > 0).all():
         raise ValueError(f"a reference cluster has zero variance: {vr}")
-    return (cr, vr, sr, float(silhouette_score(Xr, lr)))
+    cw, vw, _ = partition_stats(Xr / w, lr, k)
+    return (cr, vr, sr, float(silhouette_score(Xr, lr)), cw, vw, w)
 
 
 def compare_ext(ref, Xs, k, algo, with_sil=True):
-    """Align the fitted clusters and return MCD, MVD, Gini gap, RVD and silhouettes."""
-    cr, vr, sr, silr = ref
+    """Fit Xs once, align its clusters with `ref` and compare them.
+
+    POST: (MCD, MVD, Gini gap, RVD, MCD_sd, silhouette of ref, silhouette of Xs).
+          MCD, MVD and the Gini gap use the scaled coordinates. RVD and MCD_sd use the
+          within-group SD coordinates Xs / w, with ref's w, so they do not depend on
+          how each coordinate was scaled. All use one Hungarian pairing on the scaled
+          centroids.
+    """
+    cr, vr, sr, silr, cwr, vwr, w = ref
     ls = fit(Xs, k, algo)
     cs, vs, ss = partition_stats(Xs, ls, k)
+    cws, vws, _ = partition_stats(Xs / w, ls, k)
     cost = np.linalg.norm(cr[:, None, :] - cs[None, :, :], axis=2)
     ri, ci = linear_sum_assignment(cost)
     mcd = float(np.mean(cost[ri, ci]))
     mvd = float(np.mean(np.abs(vr[ri] - vs[ci])))
     dg = abs(gini(sr) - gini(ss))
-    rvd = float(np.mean(np.abs(vs[ci] / vr[ri] - 1.0)))
+    rvd = float(np.mean(np.abs(vws[ci] / vwr[ri] - 1.0)))
+    mcd_sd = float(np.mean(np.linalg.norm(cwr[ri] - cws[ci], axis=1)))
     sils = float(silhouette_score(Xs, ls)) if with_sil else np.nan
-    return mcd, mvd, dg, rvd, silr, sils
+    return mcd, mvd, dg, rvd, mcd_sd, silr, sils
 
 
 def nearest(Xr, X, lab, k):
