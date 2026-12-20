@@ -398,6 +398,8 @@ def table_numbers(path):
             if m2: row.append(float(m2.group(1) + m2.group(2)))
             elif mt: row.append(("p", float(mt.group(1)), int(mt.group(2))))
             elif re.fullmatch(r"\d+\.\d+", cell): row.append(float(cell))
+            # A Wilcoxon W spans two columns and is a whole number when no ties are halved.
+            elif mc and re.fullmatch(r"\d+", cell): row.append(float(cell))
         if row: out.append(row)
     return out
 
