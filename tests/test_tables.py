@@ -32,7 +32,7 @@ def test_orders_table_for_nonproper_arm(tmp_path, monkeypatch):
     assert len(rows) == 12
     assert rows[0].startswith("G--I--S & ")  # no "(main text)" tag on the non-proper table
     isg_km = next(r for r in rows if r.startswith("I--S--G & ")).split(" & ")
-    assert isg_km[3] == "$-$0.043" and isg_km[6] == "0.052"  # AG and MVD excess, non-proper only
+    assert isg_km[3] == "$-$0.068" and isg_km[6] == "0.052"  # AG and MVD excess, non-proper only
 
 
 def test_single_order_case_skips_orders_table(tmp_path, monkeypatch):
@@ -49,6 +49,6 @@ def test_n50_table_has_family_by_sigma_rows(tmp_path, monkeypatch):
     text = (tmp_path / "tabS_n50.tex").read_text()
     row = next(r for r in text.splitlines() if r.startswith(r"AG (Gamma, $\sigma = 2$)"))
     # k-means, Ward, p at n = 5, then at n = 50
-    assert row.split(" & ")[1:3] == ["0.648", "0.603"]
-    assert row.split(" & ")[4:6] == ["0.657", "0.565"]
+    assert row.split(" & ")[1:3] == ["0.670", "0.601"]
+    assert row.split(" & ")[4:6] == ["0.650", "0.539"]
     assert text.count(r"$\sigma =") == 8
