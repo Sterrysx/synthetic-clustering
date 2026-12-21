@@ -3,13 +3,6 @@ Usage: from analyze.metrics import load_original, reference, compare_ext
 Reads: Original OD and synthetic SD_cart Parquet files for the selected arm.
 Writes: Nothing.
 """
-import os
-
-# Give each worker one thread before NumPy and scikit-learn load.
-for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
-          "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS"):
-    os.environ[v] = "1"
-
 import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans, AgglomerativeClustering

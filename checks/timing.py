@@ -14,16 +14,7 @@ import subprocess
 import sys
 import time
 
-# Pin BLAS/OpenMP to 1 thread before NumPy and scikit-learn load.
-_THREAD_VARS = (
-    "OMP_NUM_THREADS",
-    "OPENBLAS_NUM_THREADS",
-    "MKL_NUM_THREADS",
-    "VECLIB_MAXIMUM_THREADS",
-    "NUMEXPR_NUM_THREADS",
-)
-for _var in _THREAD_VARS:
-    os.environ[_var] = "1"
+from analyze import THREAD_VARS  # importing the package pins one thread per worker
 
 from analyze.design import ORIGINAL_DIR, REPO, RESULTS_DIR, main_arm_only, scenario_tag, unit_list
 from analyze.metrics import load_original, sil_scan
@@ -34,7 +25,7 @@ _COUNTS = (1, 2, 4, 8, 12, 18, 24)
 
 def _spawn_bench(child, workers, pinned):
     env = dict(os.environ)
-    for var in _THREAD_VARS:
+    for var in THREAD_VARS:
         if pinned:
             env[var] = "1"
         else:
