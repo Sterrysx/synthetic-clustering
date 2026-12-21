@@ -20,6 +20,25 @@ def test_gamma_uses_population_moments():
     assert "gd <- (gd - shape_p / rate_p) / (sqrt(shape_p) / rate_p)" in worker
 
 
+def test_centroids_keep_rounding_draws():
+    """The origin check must not reject draws by rounding; centroids stay sigma apart."""
+    script = r"""
+    ex <- parse(file.path(Sys.getenv("REPO"), "simulate/original_worker.R"))
+    eval(ex[[which(sapply(ex, function(e) length(e) > 1 && identical(e[[2]], quote(generate_centroids))))]])
+    for (sep in c(0.1, 2, 6, 10)) for (p in c(2, 10)) for (s in 1:200) {
+      set.seed(s); v <- rnorm(p); first <- v / sqrt(sum(v^2)) * sep
+      set.seed(s); c2 <- generate_centroids(2, p, sep)
+      stopifnot(identical(c2[2, ], first))  # k = 2: the first draw is always kept
+      c4 <- generate_centroids(4, p, sep)
+      stopifnot(min(dist(c4)) >= sep * (1 - 1e-12))
+    }
+    cat("ok")
+    """
+    out = subprocess.run(["Rscript", "-e", script], capture_output=True, text=True,
+                         env={"REPO": str(REPO), "PATH": "/usr/bin:/bin"}, check=True)
+    assert out.stdout == "ok"
+
+
 def test_rerun_recipes_use_separate_seed_ranges():
     """The m = 100 and n = 50 recipes draw seeds disjoint from the main run and each other."""
     n50 = (REPO / "docs/RERUN_n50_m100.md").read_text()

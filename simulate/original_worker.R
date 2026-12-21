@@ -29,7 +29,9 @@ generate_centroids <- function(k, p, separation) {
         vec <- vec / sqrt(sum(vec^2)) * separation
         dists <- sqrt(rowSums((centroids[1:(i-1), , drop = FALSE] -
                                  matrix(vec, nrow = i-1, ncol = p, byrow = TRUE))^2))
-        if (all(dists >= separation)) {
+        # Row 1 is the origin: vec lies at distance separation from it by construction, and
+        # rounding must not reject it. Check only the earlier non-origin centroids.
+        if (all(dists[-1] >= separation)) {
           centroids[i, ] <- vec
           break
         }
