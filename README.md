@@ -8,7 +8,7 @@ The diabetes case study repeats the comparison for six variable orders.
 
 ## Run the study
 
-Use GNU Make, Bash, uv, Python 3.12 or later and R with ICU. The papers need
+Use GNU Make, Bash, uv, Python 3.13 (`.python-version`) and R with ICU. The papers need
 latexmk, pdfLaTeX and BibTeX. Run these commands from the repository root.
 Use a separate copy to keep published results intact.
 
@@ -21,12 +21,12 @@ make all WORKERS=18
 Setup runs `uv sync --locked --extra dev` and `Rscript simulate/00_setup.R`.
 It installs missing R packages in your personal library and checks Arrow
 on available files. `uv.lock` pins the Python packages. R packages are
-unpinned. The simulation environment used R 4.5.2, synthpop 1.9.2,
-rpart 4.1.24 and Arrow 25.0.0. The stored case metadata in
-`results/case_study/diabetes_synth_info.json` records R 4.5.3, synthpop
-1.9.3 and rpart 4.1.27.
+unpinned. The study used R 4.5.2, synthpop 1.9.2, rpart 4.1.24,
+mvtnorm 1.4.2, Arrow 25.0.0 and rrcov 1.7.7 (also recorded in
+`results/logs/00.log` and `results/case_study/diabetes_synth_info.json`).
+Exact reproduction needs these versions.
 
-Plan for about 21 GB of datasets. Set `SYNTHCLUST_DATA` to their parent
+Plan for about 21 GB of datasets, and another 26 GB for the non-proper arm. Set `SYNTHCLUST_DATA` to their parent
 directory before running Make. By default the generators create a directory
 named `data` in the repository. Set `SYNTHCLUST_WORKERS` or pass `WORKERS`
 to limit parallel processes. Each analysis worker uses one numerical thread.
@@ -93,10 +93,6 @@ for the sensitivity analyses and scaling plot.
 - `results/n50_m100/` (see `docs/RERUN_n50_m100.md`)
 - `results/scaling_timings.json` (`make timing`)
 
-The historical report `results/bootstrap_results.md` and the figure
-`manuscript/figures/fig_scaling.pdf` and its PNG remain separate from
-the generated appendix and supplementary scaling figure.
-
 ## Checks
 
 `make verify` checks dataset names, readability and row counts. With the
@@ -124,7 +120,8 @@ After completing the proper study, run `make arm ARM=nonproper`.
 This disables resampling before fitting each tree. It checks both arms,
 the case data and both bootstrap floors. It keeps separate datasets,
 results and logs, adds a nonproper suffix to the case files and writes
-the cross-arm split and two extra tables. Use `make status ARM=nonproper`
+the cross-arm split and two extra tables. Then run `make manuscript` to
+rebuild the PDFs with those tables. Use `make status ARM=nonproper`
 and `make check ARM=nonproper`.
 
 To compare against pilot draws, set `PILOT` to a directory containing

@@ -135,7 +135,8 @@ inputs.06 = 02
 inputs.07 = 03
 inputs.08 = 04 05-boot 05-relative 06
 inputs.09 = 08 $(if $(filter proper,$(ARM)),07)
-inputs.10 = 07 08
+inputs.10 = 01 02 04 05-boot 05-relative 07 08
+files.10 = results/scaling_timings.json
 inputs.split = 08
 inputs.case-table = 07
 
@@ -146,7 +147,7 @@ $(filter-out $(EARLIER),$(STAGES)):
 	@stamp="$(LOG)/$@.done"
 	if [[ "$@" != 00 && "$@" != manuscript && -f "$$stamp" ]]; then
 	    fresh=yes
-	    for input in config.json $(addprefix $(LOG)/,$(addsuffix .done,$(inputs.$@))); do
+	    for input in config.json $(files.$@) $(addprefix $(LOG)/,$(addsuffix .done,$(inputs.$@))); do
 	        if [[ "$$input" -nt "$$stamp" ]]; then fresh=no; fi
 	    done
 	    if [[ "$$fresh" == yes ]] && $(PROGRESS) --require $@; then echo "$@  complete"; exit 0; fi

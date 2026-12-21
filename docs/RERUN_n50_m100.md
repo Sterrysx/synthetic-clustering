@@ -16,6 +16,12 @@ The last five digits in the main study are 00017–01016 (proper) or
 50017–51016 (nonproper). Here they are 10017–10116 (proper). These
 ranges stay separate for every scenario and replicate.
 
+Use the R packages of the main study. `make setup` installs any missing
+package from CRAN, at its newest version, so first point `R_LIBS_USER`
+(and `R_LIBS`, if used) at the library the main study used. Then check
+that the versions printed at the end of `results/logs/00.log` match the
+main study's `00.log`.
+
 Run from the root of the committed study. The commands copy only code,
 configuration and the seed index. All generated files stay in the copy.
 
@@ -45,6 +51,9 @@ diff -u "$study/results/n50_m100/fullrange_summary.json" results/fullrange_summa
 ```
 
 The two stored summaries are in `results/n50_m100/`. Inspect any differences
-before using new values. The main study reads the stored bootstrap summary
-in `analyze/09_tables.py` to write `manuscript/tables/tabS_n50.tex`.
+before using new values. To adopt them, copy both files into the main
+study's `results/n50_m100/`, then run `.venv/bin/python -m analyze.08_numbers extra`
+and `.venv/bin/python -m analyze.09_tables` there: the first reads the stored
+bootstrap summary for `results/v5_extra_numbers.json`, the second writes
+`manuscript/tables/tabS_n50.tex`.
 Keep the main configuration and the archived inputs unchanged.
