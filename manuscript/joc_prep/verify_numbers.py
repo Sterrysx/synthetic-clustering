@@ -203,7 +203,7 @@ SEED = dict(pairs=len(SR0), khat_same=(SR0.khat_syn_km_full == SR0.khat_syn_km_f
             **{f"{m}_{t}": SR0[f"{c_}_km{x}"].mean() for m, c_ in (("MCD", "mcd"), ("MVD", "mvd"), ("dG", "dgini"))
                for t, x in (("seed42", ""), ("indep", "_indep"))})
 _js = json.loads((R / "logs" / "v5check_seed_test.json").read_text())
-assert all(np.isclose(SEED[k_], _js[k_]) for k_ in _js if k_ != "AG_p_t"), "seed rows and their summary JSON disagree"
+assert all(np.isclose(SEED[k_], _js[k_]) for k_ in _js if k_ not in ("AG_p_t", "data_dir")), "seed rows and their summary JSON disagree"
 NP = pd.read_parquet(R / "nonproper" / "relative_metrics.parquet")  # non-proper synthesis, same 720,000 pairs
 assert len(NP) == 720_000
 
