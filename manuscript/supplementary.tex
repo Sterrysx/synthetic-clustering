@@ -142,9 +142,9 @@ unaffected: the two algorithms remain indistinguishable against the planted
 number of groups, $k$-means agrees more often with the original estimate, the
 advantage arises on Gamma data ($0.833$ versus $0.753$) and not on Normal data
 ($0.896$ versus $0.898$), and it is matched by the bootstrap null ($0.903$
-versus $0.844$). Under the capped range the difference between the two
-algorithms in the excess over the null is not significant ($-0.009$,
-$p = 0.204$). All Wilcoxon statistics in this material and in the main
+versus $0.844$). Under the capped range, as under the fixed one, $k$-means
+loses more than Ward beyond the null ($-0.020$,
+$p = 0.006$). All Wilcoxon statistics in this material and in the main
 article treat scenarios with exactly equal means as ties (differences are
 rounded to $10^{-12}$ before ranking, so that floating-point noise does not
 break genuine ties).
@@ -397,13 +397,13 @@ sources of it.
 default spawns one thread per core \emph{inside each worker}. With $P$ worker
 processes this creates $P \times C$ runnable threads on $C$ cores, and the
 resulting context-switching and cache thrashing dominate the useful work. All
-three stages therefore pin \texttt{OMP\_NUM\_THREADS},
+parallel stages therefore pin \texttt{OMP\_NUM\_THREADS},
 \texttt{OPENBLAS\_NUM\_THREADS} and \texttt{MKL\_NUM\_THREADS} to $1$ before
 importing any numerical library, leaving parallelism entirely to the process
 pool. The effect is not marginal: on the reference machine, $18$ concurrent
 worker processes, each loading one original dataset ($p = 10$, $k = 4$) and
-running the silhouette scans of both algorithms, complete in $5.9$~s with
-threads pinned and $52.3$~s without, a factor of $8.8$
+running the silhouette scans of both algorithms, complete in $1.8$~s with
+threads pinned and $50.4$~s without, a factor of $28.4$
 (\texttt{checks/timing.py}; the times include interpreter
 start-up and data loading).
 
@@ -426,68 +426,58 @@ the loss of the units in flight.
 \centering
 \includegraphics{figures/figS_scaling.pdf}
 \caption{Strong scaling of the model-selection workload on the reference
-         machine, $72$ independent units, BLAS pinned to one thread per worker:
-         (a) speed-up over serial execution, (b) parallel efficiency. The
-         dashed vertical line marks the 12 physical cores. Scaling is
-         near-linear to $8$ workers ($6.9\times$, $87\%$ efficiency) and the
-         knee falls at $12$, the physical core count. Beyond it the
-         additional workers occupy SMT siblings that share execution units with
-         an already-saturated core, so throughput still rises but efficiency
-         falls to $56\%$ at $18$ workers and $45\%$ at $24$. The production runs
-         use $18$: past the efficiency knee, but chosen for wall time on an
-         otherwise idle machine. At $56\%$ efficiency, the clustering stage
-         costs several hours (Table~\ref{tabS:cost}) rather than the $2.0$~h
-         that dividing its serial cost by $18$ would suggest.}
+         machine, $720$ independent units (all original datasets), BLAS pinned
+         to one thread per worker: (a)~speed-up over serial execution,
+         (b)~parallel efficiency. The dashed vertical line marks the 12
+         physical cores. Scaling is near-linear to $8$ workers ($7.1\times$,
+         $88\%$ efficiency) and peaks at $12$, the physical core count
+         ($9.1\times$, $76\%$). Beyond $12$, the extra workers share cores
+         with those already running, and throughput falls to $6.4\times$
+         ($35\%$) at $18$ workers and $5.2\times$ ($22\%$) at $24$.}
 \label{figS:scaling}
 \end{figure}
 
-Figure~\ref{figS:scaling} shows the measured strong-scaling curve. The shape is
-the expected one for a compute-bound, memory-light workload on a simultaneous
-multithreading processor, and it makes the operating point explicit: $18$
-workers buy a $10.0\times$ speed-up over serial execution, while $12$ would give
-$8.8\times$ at much better efficiency. Neither choice is a contribution; the
-point of measuring is that the default of one worker per hardware thread is not
-obviously right, and here it is not.
+Figure~\ref{figS:scaling} shows the measured strong-scaling curve.
+Throughput peaks at the $12$ physical cores ($9.1\times$ speed-up, $76\%$
+efficiency) and falls to $6.4\times$ at $18$ workers and $5.2\times$ at $24$.
+The main production run used $20$ workers (Table~\ref{tabS:cost}), past the peak.
+The point of measuring is that the default of one worker per hardware thread
+is not obviously right, and here it is not: on this machine, the pool should
+not exceed the physical core count.
 
 \subsection{Measured cost}
 
 \begin{table}[!htbp]
 \centering
 \caption{Wall-clock cost at $m = 1000$ on an AMD Ryzen~9 9900X (12~cores,
-         24~threads, $46$~GiB) with $18$ workers. The evidence differs by row:
-         the fidelity stage is instrumented; synthesis is the interval over
-         which its $1.44 \times 10^{5}$ output files (one per scenario and draw,
-         each holding that draw for all five replicates, $7.2 \times 10^{5}$
-         synthetic datasets in total) were written, so it includes any
-         idle time inside that interval; the clustering stage was not
-         instrumented, so its entry is a range from two measurements, each on
-         a uniform random sample of $3000$ of its $1.44 \times 10^{5}$ inputs,
-         run at the same worker count and scaled to the full set ($3.6$~h in
-         the original timing run; $4.8$~h in a re-measurement,
-         \texttt{checks/timing.py}). The
-         bootstrap null of the main article (Section~\ref{sec:null}) took a
-         further $363$~s on $16$ workers, and the scale-free metrics for all
-         720{,}000 pairs $745$~s.}
+         24~threads, $46$~GiB) with $20$ workers, from the stage logs.
+         Synthesis writes $1.44 \times 10^{5}$ output files (one per scenario
+         and draw, each holding that draw for all five replicates,
+         $7.2 \times 10^{5}$ synthetic datasets in total). The second stage
+         runs the silhouette scans and the fixed-$k$ fits of every
+         original--synthetic pair. The bootstrap null of the main article
+         (Section~\ref{sec:null}) took a further $653$~s, the scale-free
+         metrics $749$~s and the transferred ARI $907$~s. The total is computed before rounding.}
 \label{tabS:cost}
 \small
-\begin{tabular}{llrr}
+\begin{tabular}{lrr}
 \toprule
-Stage & Evidence & Wall time & Unit cost \\
+Stage & Wall time & Unit cost \\
 \midrule
-Synthesis ($7.2 \times 10^{5}$ datasets)  & write interval & $1.24$ h & $6.2$ ms/dataset \\
-Clustering ($7.2 \times 10^{5}$ pairs)    & sampled        & $3.6$--$4.8$ h & $18$--$24$ ms/pair \\
-Fidelity ($1.15 \times 10^{7}$ fits)      & instrumented   & $4.44$ h & $1.4$ ms/fit \\
+Synthesis ($7.2 \times 10^{5}$ datasets)                 & $1.36$ h & $6.8$ ms/dataset \\
+Model selection and fidelity ($7.2 \times 10^{5}$ pairs) & $3.97$ h & $19.8$ ms/pair \\
 \midrule
-Total & & $9.3$--$10.5$ h & \\
+Total & $5.32$ h & \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The synthetic datasets occupy $21$~GB as uncompressed Parquet. Cost is linear in
-$m$: the same design at $m = 100$ completes in about a tenth of the time, and
+The synthetic datasets occupy $21$~GB as uncompressed Parquet. Cost grows nearly linearly in
+$m$: a separate run of the same design at $m = 100$, on the same original datasets
+with its own seeds, takes about an eighth of the time ($40$~min against $5.3$~h), and
 every marginal mean of Table~2 of the main article (under both candidate
 ranges) and every overall and marginal mean of MCD, MVD and $\Delta G$ differs
-from the $m = 1000$ value by at most $0.0052$, so the larger run buys precision
+from the $m = 1000$ value by at most $0.0046$, so the larger run buys precision
 rather than a change in any conclusion.
 
 \clearpage
@@ -580,19 +570,19 @@ The main article uses $n = 5$ original datasets per scenario and $m = 1000$
 synthetic datasets per original. Because the method comparisons are made over
 original datasets, and the bootstrap null uses $B = 30$ resamples of each, we
 repeated the proper-synthesis study with $n = 50$ and $m = 100$: the same $144$ scenarios
-and the same $720{,}000$ original--synthetic pairs, but ten times as many
+and the same number of original--synthetic pairs ($720{,}000$), drawn with their own seeds, but ten times as many
 original datasets ($7200$) and bootstrap resamples. Both the count and the geometric-fidelity analyses were rerun with
 the same code and software versions, in a separate working copy
 (\texttt{docs/RERUN\_n50\_m100.md}). Table~\ref{tabS:n50} compares the headline
 quantities.
 
-Every conclusion of the main article that this replication covers is unchanged, and the values agree to within about $0.01$. The non-proper comparison of Section~\ref{secS:arms} and the transferred ARI were not repeated. Two comparisons that were weak at $n = 5$ become clear. The
+The direction of every conclusion of the main article that this replication covers is unchanged. The headline values agree to within about $0.02$ and the values per separation to within about $0.06$ (largest for Ward on Gamma data at $\sigma = 2$, $0.601$ versus $0.539$). The non-proper comparison of Section~\ref{secS:arms} and the transferred ARI were not repeated. The
 larger loss of $k$-means beyond its bootstrap null, which the main article
-reports as modest evidence ($p = 0.040$), has $p = 1.2 \times 10^{-5}$, and
-again comes from the Gamma scenarios. The $\Delta G$ excess, similar for the two methods at $n = 5$, is slightly larger for $k$-means at $n = 50$ ($0.0088$
-versus $0.0069$, $p = 0.0006$); the difference is small next to the excess
+reports with $p = 0.002$, has $p = 2.1 \times 10^{-4}$, and
+now comes from both families (Gamma $-0.023$, $p = 0.033$; Normal $-0.015$, $p = 0.001$). Four comparisons that are not significant at $n = 5$ become significant at $n = 50$: that difference on Normal data ($p = 0.079$ at $n = 5$), agreement on Normal data at $\sigma = 6$ ($p = 0.116$ and $0.006$), and the $\Delta G$ and RVD excess ($p = 0.322$ and $0.0006$; $0.765$ and $0.022$). The $\Delta G$ excess is slightly larger for $k$-means at $n = 50$ ($0.0088$
+versus $0.0069$); the difference is small next to the excess
 itself, so the two methods are nearly equal in this respect. On Normal data
-agreement still does not differ between the methods ($p = 0.079$). Code:
+agreement itself still does not differ between the methods ($p = 0.079$). Code:
 \texttt{analyze/09\_tables.py}.
 
 \begin{table}[ht]
