@@ -664,12 +664,20 @@ def _split_method(t):
     floor, nonproper, proper = float(t.B.mean()), float(t.NP.mean()), float(t.P.mean())
     e = dict(floor=floor, nonproper=nonproper, proper=proper,
              tree=tree, resampling=_wil(sc.P, sc.NP), total=_wil(sc.P, sc.B),
-             shares=_shares(floor, nonproper, proper), by_sep={})
-    for s, g in t.groupby("sep"):
-        levels = {k: float(g[k].mean()) for k in ("B", "NP", "P")}
-        levels["shares"] = _shares(levels["B"], levels["NP"], levels["P"])
-        e["by_sep"][_lvl(s)] = levels
+             shares=_shares(floor, nonproper, proper))
+    # Levels and shares per stratum; the paper reports by separation and by distribution.
+    for name, by in (("by_sep", ["sep"]), ("by_distribution", ["distribution"]),
+                     ("by_sep_x_distribution", ["sep", "distribution"])):
+        e[name] = {",".join(_lvl(x) for x in (key if isinstance(key, tuple) else (key,))): _levels(g)
+                   for key, g in t.groupby(by if len(by) > 1 else by[0])}
     return e, sc
+
+
+def _levels(g):
+    """Mean floor, non-proper and proper level of one stratum, with their shares."""
+    levels = {k: float(g[k].mean()) for k in ("B", "NP", "P")}
+    levels["shares"] = _shares(levels["B"], levels["NP"], levels["P"])
+    return levels
 
 
 def _between_methods(km, hc):
