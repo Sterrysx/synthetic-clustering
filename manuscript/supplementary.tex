@@ -219,11 +219,11 @@ of a bootstrap resample, averaged over the $B = 30$ resamples) and the excess
 of the observed value over the floor. MCD, MVD and $\Delta G$ are defined in
 the main article; $\mathrm{MVD}/p$ divides MVD by the number of coordinates;
 $\mathrm{MCD}_{\mathrm{sd}}$ and RVD are computed after dividing each scaled
-coordinate $j$ by $w_j$, the pooled within-planted-group standard deviation of
+coordinate $\ell$ by $w_\ell$, the pooled within-planted-group standard deviation of
 that coordinate in the original dataset (the synthetic data use the same $w$):
 $\mathrm{MCD}_{\mathrm{sd}}$ is the mean centroid distance and
 $\mathrm{RVD} = k^{-1}\sum_j |v_j^S/v_j^R - 1|$ the relative variance
-difference over the aligned clusters, both in these coordinates. The observed scale-free metrics are
+difference over the aligned clusters, both in these coordinates; the partitions and their pairing are those of the scaled coordinates. The observed scale-free metrics are
 computed for all 720{,}000 original--synthetic pairs, and the observed MCD, MVD
 and $\Delta G$ recomputed in the same pass coincide with the stored values.
 Two patterns stand out. The excess of RVD is larger at high than at low separation for both algorithms, whereas absolute MVD declines, so the decline of MVD is a decline
@@ -374,11 +374,11 @@ evaluations per algorithm per dataset and $K$ fits for $k$-means, but only one
 tree for Ward, which is cut at each candidate $k$. With the fit at the planted $k$,
 the fidelity stage performs $720{,}720 \times 10 \approx 7.2 \times 10^{6}$
 clustering fits ($K + 1 = 8$ for $k$-means and $2$ for Ward per dataset) rather than the $1.44 \times 10^{6}$ that fitting at a single
-known $k$ would require. Where a cheaper formulation exists we did not pursue
-it: Ward admits an $O(N^{2})$ nearest-neighbour-chain implementation
-\citep{murtagh2017,mullner2011} and $k$-means can be seeded to bound its
-expected error \citep{arthur2007}, so the figures below are conservative
-relative to a tuned implementation.
+known $k$ would require. The silhouette is also computed at the planted $k$, so each
+dataset needs $K + 1 = 8$ silhouette evaluations per algorithm ($1.15 \times 10^{7}$ in all). The implementations used are already the efficient ones:
+\texttt{scikit-learn} computes Ward's linkage with SciPy's $O(N^{2})$
+nearest-neighbour-chain algorithm \citep{murtagh2017,mullner2011} and seeds
+$k$-means with $k$-means++, which bounds its expected error \citep{arthur2007}.
 
 One algorithmic choice does change the constant materially. The partition of
 each original dataset is computed once per replicate and reused across that
@@ -443,6 +443,9 @@ Figure~\ref{figS:scaling} shows the measured strong-scaling curve.
 Throughput peaks at the $12$ physical cores ($9.1\times$ speed-up, $76\%$
 efficiency) and falls to $6.4\times$ at $18$ workers and $5.2\times$ at $24$.
 The main production run used $20$ workers (Table~\ref{tabS:cost}), past the peak.
+The benchmark ran on a desktop workstation in ordinary use, and only the numerical
+libraries were pinned to one thread per worker, so part of the fall past $12$ workers
+may come from other contention.
 The point of measuring is that the default of one worker per hardware thread
 is not obviously right, and here it is not: on this machine, the pool should
 not exceed the physical core count.

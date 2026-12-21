@@ -568,8 +568,8 @@ scale-free versions. The relative variance difference
 is the average relative error of the within-cluster dispersion, and
 $\mathrm{MCD}_{\mathrm{sd}}$ is the mean centroid distance in units of the
 within-component standard deviation. Both are computed after dividing each
-scaled coordinate $j$, of the original and of the synthetic data, by
-$w_j = \{\sum_{i} (x_{ij} - \mu_{g_i j})^2 / N\}^{1/2}$, the pooled
+scaled coordinate $\ell$, of the original and of the synthetic data, by
+$w_\ell = \{\sum_{i} (x_{i\ell} - \mu_{g_i \ell})^2 / N\}^{1/2}$, the pooled
 within-planted-group standard deviation of that coordinate in the original
 dataset, where $\bmu_{g_i}$ is the mean of the planted group of observation $i$;
 the clusters are paired as for MCD. We also report $\mathrm{MVD}/p$, since
@@ -1058,7 +1058,7 @@ synthetic data thus reflects the greater stability of its $\hat{k}$, not smaller
 
 As a complementary check on internal cohesion, the difference in mean
 silhouette width between synthetic and original partitions at the planted $k$
-is small and centred near zero at every separation (at most $0.0131$ in
+is small and centred near zero at every separation (largest $0.0131$ in
 absolute value, for Ward at $\sigma = 0.1$). The absolute levels are nearly
 identical ($k$-means $0.397$ versus $0.397$; Ward $0.376$ versus $0.377$),
 suggesting that the apparent clustering quality is similar before and after
@@ -1117,7 +1117,7 @@ present under resampling ($1 - \mathrm{AG}_0 = 0.308$ and $0.345$).
 
 The partition-level metrics use the clinical $k = 3$, the analogue of the
 planted $k$ in the simulation. Partition agreement is measured by the
-transferred ARI of Section~\ref{sec:metrics}; for Ward its self-transfer ARI on these data is $0.955$, which the bootstrap null includes. For RVD and $\mathrm{MCD}_{\mathrm{sd}}$, each scaled coordinate is divided by its pooled standard deviation within the three clinical classes, the analogue of the planted groups.
+transferred ARI of Section~\ref{sec:metrics}; for Ward its self-transfer ARI on these data is $0.955$, which the bootstrap null includes. For RVD, each scaled coordinate is divided by its pooled standard deviation within the three clinical classes, the analogue of the planted groups.
 
 Under proper synthesis, all metrics show the same qualitative pattern as the simulation, with mostly larger magnitudes (Table~\ref{tab:case}), and every geometric metric exceeds its bootstrap floor for both methods by more than four Monte Carlo standard errors.
 ARI is $0.856$ for $k$-means and $0.797$ for Ward, below its bootstrap null by
@@ -1201,7 +1201,7 @@ both methods ($0.045$ and $0.022$) and larger for $k$-means, a
 difference confirmed by the replication with $n = 50$ (Supplementary
 Section~S12) and by partition-level agreement (Section~\ref{sec:geometry}). The geometry tells the same story. $k$-means shows lower centroid,
 dispersion and cluster-size distortion on synthetic data, but most of each
-metric is reproduced by resampling alone, and the excess added by synthesis is not smaller for $k$-means (larger for MCD and ARI, similar for MVD, $\Delta G$ and RVD). Where $k$-means loses more, in count agreement and centroid location, the difference comes from the extra resampling of proper synthesis; the contributions of the trees are similar for the two methods. For an applied analyst, the practical implication is that the choice of
+metric is reproduced by resampling alone, and the excess added by synthesis is not smaller for $k$-means (larger for MCD and ARI, similar for MVD, $\Delta G$ and RVD). Where $k$-means loses more, in count agreement and centroid location, the difference comes mainly from the extra resampling of proper synthesis; the contributions of the trees do not differ significantly between the two methods. For an applied analyst, the practical implication is that the choice of
 algorithm matters more for the fidelity of a synthetic-data analysis than
 accuracy against a ground truth would suggest, and that the reason is the
 stability of the estimator rather than the generator.
@@ -1305,7 +1305,7 @@ high $p$ and $\rho = 0.4$, and should be read together with the bootstrap null
 and the geometric metrics. The bootstrap null rests on $B = 30$ resamples per
 original dataset, so comparisons of small excesses between the algorithms
 carry Monte Carlo error; a replication with ten times as many original datasets
-confirms them (Supplementary Section~S12). Every $k$-means fit uses the same seed; a check with
+confirms their direction and makes several of the smaller differences significant (Supplementary Section~S12). Every $k$-means fit uses the same seed; a check with
 independent seeds (Section~\ref{sec:software}) showed no material effect. The Wilcoxon tests
 and the $\pm 1.96$ standard-error bands are computed across the 144 scenarios
 of a designed grid, so they compare methods over that grid rather than over a

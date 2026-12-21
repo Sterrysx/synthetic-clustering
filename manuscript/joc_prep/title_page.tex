@@ -79,9 +79,11 @@ Daniel Fern\'andez: 0000-0003-0012-2094
 
 \medskip
 \noindent\textbf{Data availability.} The simulated data can be regenerated
-exactly from the configuration file and seeds distributed with the code. The
-diabetes data of the case study are distributed with the \textsf{R} package
-\texttt{rrcov}.
+from the configuration file and seeds distributed with the code; an exact copy
+needs the same \textsf{R} and package versions and collation (Section~2.3.2 of
+the manuscript), because rounding differences of order $10^{-15}$ in the original
+data change the CART synthetic draws. The diabetes data of the case study are
+distributed with the \textsf{R} package \texttt{rrcov}, version 1.7.7.
 
 \medskip
 \noindent\textbf{Code availability.} The full pipeline, from data generation
