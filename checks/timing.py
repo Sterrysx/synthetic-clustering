@@ -42,13 +42,14 @@ def run_threads(workers):
     """Compare concurrent silhouette scans with BLAS threads pinned vs unpinned."""
     od_path = ORIGINAL_DIR / _BENCH_OD
     assert od_path.exists(), f"missing benchmark input: {od_path}"
-    # Import numpy/pandas before analyze.metrics so unpinned BLAS keeps library defaults.
+    # Load numpy/pandas and read the file before analyze pins threads, so the unpinned child
+    # keeps the library defaults for BLAS, OpenMP and Arrow.
     child = (
         f"import sys; sys.path.insert(0, {str(REPO)!r})\n"
         f"import pandas as pd, numpy as np\n"
         f"from sklearn.preprocessing import StandardScaler\n"
-        f"from analyze.metrics import sil_scan\n"
         f"od = pd.read_parquet({str(od_path)!r})\n"
+        f"from analyze.metrics import sil_scan\n"
         f"X = StandardScaler().fit_transform(od[od.rep == 1][[f'X{{i}}' for i in range(1, 11)]].values)\n"
         f"sil_scan(X, 'km'); sil_scan(X, 'hc')\n"
     )

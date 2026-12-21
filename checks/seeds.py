@@ -24,6 +24,7 @@ from sklearn.preprocessing import StandardScaler
 
 from analyze.design import (
     FIDELITY_RESULTS,
+    GRID_SCEN,
     ORIGINAL_DIR,
     REPS,
     RESULTS_DIR,
@@ -99,9 +100,9 @@ def summarize(new_df):
     stored["tag"] = stored.apply(
         lambda r: scenario_tag(r.p, r.k, r.rho, r.sep, r.distribution), axis=1
     )
-    merged = stored.merge(new_df, on=["tag", "rep", "syn_idx"])
-    assert len(merged) == len(new_df), (
-        f"merge row count mismatch: {len(merged)} vs {len(new_df)}"
+    merged = stored.merge(new_df, on=["tag", "rep", "syn_idx"], validate="one_to_one")
+    assert len(merged) == len(new_df) == len(stored), (
+        f"merge row count mismatch: {len(merged)}, {len(new_df)} new, {len(stored)} stored"
     )
 
     ag_old = (merged.khat_syn_km_full == merged.khat_real_km_full).mean()
@@ -142,7 +143,7 @@ def main(argv=None):
         os.path.basename(f)[3:-8]
         for f in glob.glob(str(ORIGINAL_DIR / "OD_*.parquet"))
     )
-    assert tags, f"no original datasets found in {ORIGINAL_DIR}"
+    assert len(tags) == len(GRID_SCEN), f"{len(tags)} of {len(GRID_SCEN)} scenarios in {ORIGINAL_DIR}"
 
     # 2. Refit k-means with independent seeds across all scenarios.
     with mp.Pool(args.workers) as pool:

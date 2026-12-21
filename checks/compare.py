@@ -15,6 +15,7 @@ import resource
 import sys
 import time
 
+import analyze  # pins one thread per process before NumPy and Arrow load
 import numpy as np
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -79,7 +80,7 @@ def arguments(argv):
                         help="absolute tolerance for original X columns only (default: 0)")
     parser.add_argument("--allow-string-large", action="store_true",
                         help="note string width changes in result tables and continue")
-    parser.add_argument("--ignore-json-keys", default="_description,seconds",
+    parser.add_argument("--ignore-json-keys", default="_description,seconds,data_dir",
                         help="comma-separated keys to skip (default: %(default)s)")
     parser.add_argument("--report", type=Path)
     args = parser.parse_args(argv)

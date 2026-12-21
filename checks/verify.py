@@ -11,6 +11,7 @@ import argparse
 import sys
 from pathlib import Path
 
+import analyze  # pins one thread per process before Arrow loads
 import pyarrow as pa
 import pyarrow.parquet as pq
 

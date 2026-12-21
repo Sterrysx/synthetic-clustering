@@ -137,6 +137,11 @@ inputs.08 = 04 05-boot 05-relative 06
 inputs.09 = 08 $(if $(filter proper,$(ARM)),07)
 inputs.10 = 01 02 04 05-boot 05-relative 07 08
 files.10 = results/scaling_timings.json
+# Proper 08 and 09 read the separate m = 100 and n = 50 runs; the non-proper arm reads proper stamps.
+files.08 = $(if $(filter proper,$(ARM)),results/khat_fidelity_full_m100.parquet results/n50_m100/bootstrap_summary.json)
+files.09 = $(if $(filter proper,$(ARM)),results/n50_m100/bootstrap_summary.json)
+files.05-boot = $(if $(filter nonproper,$(ARM)),results/logs/01.done)
+files.split = results/logs/08.done
 inputs.split = 08
 inputs.case-table = 07
 
