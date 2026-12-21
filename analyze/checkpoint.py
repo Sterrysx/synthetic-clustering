@@ -143,7 +143,7 @@ def run_stage(args, worker, *stores):
         store.clear_stale_temporaries()
     todo = [u for u in units if not all(store.has(unit_tag(*u[1:])) for store in stores)]
     label = stores[0].dir.name.removeprefix(".partial_")
-    print(f"[{label}] units={len(units)} todo={len(todo)}", flush=True)
+    print(f"[{label}] units={len(units)} todo={len(todo)} workers={args.workers}", flush=True)
     if todo:
         run_pool(partial(worker, *stores), todo, args.workers, label)
     return [] if args.limit else units
