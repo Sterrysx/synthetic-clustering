@@ -17,6 +17,12 @@ copy the main study's originals instead. Stage 02 checks the file order
 against `results/scenario_index.csv` and ignores its `scenario_seed`.
 Allow about 2.1 GB for the synthetic files.
 
+Use the R packages of the main study. `make setup` installs any missing
+package from CRAN, at its newest version, so first point `R_LIBS_USER`
+(and `R_LIBS`, if used) at the library the main study used. Then check
+that the versions printed at the end of `results/logs/00.log` match the
+main study's `00.log`.
+
 Run from the root of the committed study, with `SYNTHCLUST_DATA` set to
 the main study's data root.
 
