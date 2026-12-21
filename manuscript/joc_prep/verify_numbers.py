@@ -209,217 +209,220 @@ g = lambda col, **f: mean(S, col, **f)
 A = {"km": "k-means", "hc": "Ward"}
 # Abstract
 c("Abstract", "0.84", g("ag_km_full")); c("Abstract", "0.81", g("ag_hc_full"), at="vs.")
-c("Abstract", "0.81", g("ag_km_full", distribution="gamma"), at="Gamma data ("); c("Abstract", "0.73", g("ag_hc_full", distribution="gamma"))
+c("Abstract", "0.81", g("ag_km_full", distribution="gamma"), at="Gamma data ("); c("Abstract", "0.74", g("ag_hc_full", distribution="gamma"))
 c("Abstract", "0.87", g("ag_km_full", distribution="normal")); c("Abstract", "0.89", g("ag_hc_full", distribution="normal"))
 FLS = [g(f"fl_{m}_{a}") / g(f"o_{m}_{a}") for m in ("mcd", "mvd") for a in ("km", "hc")]
 for w in ("Abstract", "Cover letter"):
-    c(f"{w} floor share of observed MCD/MVD, min", "68", min(FLS), "pct0"); c(f"{w} floor share of observed MCD/MVD, max", "88", max(FLS), "pct0")
+    c(f"{w} floor share of observed MCD/MVD, min", "69", min(FLS), "pct0"); c(f"{w} floor share of observed MCD/MVD, max", "88", max(FLS), "pct0")
 # 2 Synthetic data: k-means refits with independent seeds
-c("S2 seeds pairs", "2,880", SEED["pairs"], "int"); c("S2 seeds khat unchanged", "95.7", SEED["khat_same"], "pct")
-c("S2 seeds AG", "0.832", SEED["AG_seed42"]); c("S2 seeds AG", "0.831", SEED["AG_indep"], at="versus")
-c("S2 seeds AG change", "0.001", abs(SEED["AG_seed42"] - SEED["AG_indep"]), "lt:0.001", at="by less than")
-c("S2 seeds MCD/MVD/dG change", "0.002", max(abs(SEED[f"{m}_seed42"] - SEED[f"{m}_indep"]) for m in ("MCD", "MVD", "dG")), "le:0.002", at="by at most")
+c("S2 seeds pairs", "2,880", SEED["pairs"], "int"); c("S2 seeds khat unchanged", "95.4", SEED["khat_same"], "pct")
+c("S2 seeds AG", "0.8285", SEED["AG_seed42"]); c("S2 seeds AG", "0.8247", SEED["AG_indep"], at="versus")
+SR = pd.read_parquet(R / "logs" / "v5check_seed_test_rows.parquet")  # per-scenario AG with the shared and the independent seeds
+SR = SR.assign(a=SR.khat_syn_km_full == SR.khat_real_km_full, b=SR.khat_syn_km_full_indep == SR.khat_real_km_full).groupby(["p", "k", "rho", "sep", "distribution"])[["a", "b"]].mean()
+c("S2 seeds AG paired t-test p", "0.17", stats.ttest_rel(SR.a, SR.b).pvalue, "p")
+c("S2 seeds AG change", "0.0038", abs(SEED["AG_seed42"] - SEED["AG_indep"]), at="changed mean AG by")
+c("S2 seeds MCD/MVD/dG change", "0.001", max(abs(SEED[f"{m}_seed42"] - SEED[f"{m}_indep"]) for m in ("MCD", "MVD", "dG")), "lt:0.001", at="by less than")
 # 3.2 Number of groups
-for sp, (x, y) in zip(SEPS, [("0.247", "0.281"), ("0.288", "0.295"), ("0.810", "0.789"), ("0.954", "0.950")]):
+for sp, (x, y) in zip(SEPS, [("0.247", "0.280"), ("0.297", "0.299"), ("0.808", "0.788"), ("0.952", "0.949")]):
     c(f"S3.2 RR sigma={sp:g}", x, g("rr_km_full", sep=sp)); c(f"S3.2 RR sigma={sp:g}", y, g("rr_hc_full", sep=sp))
-c("S3.2 AG sigma=0.1", "0.684", g("ag_km_full", sep=0.1)); c("S3.2 AG sigma=0.1", "0.646", g("ag_hc_full", sep=0.1))
-c("S3.2 AG sigma=10", "0.982", g("ag_km_full", sep=10.0)); c("S3.2 AG sigma=10", "0.975", g("ag_hc_full", sep=10.0))
-c("S3.2 AG overall", "0.839", g("ag_km_full"), at="overall agreement of"); c("S3.2 AG overall", "0.811", g("ag_hc_full"))
-c("S3.2 orig. recovery sigma=0.1", "0.233", g("or_km_full", sep=0.1)); c("S3.2 orig. recovery sigma=0.1", "0.294", g("or_hc_full", sep=0.1))
-for kk, x in zip((2, 3, 4), ("0.819", "0.468", "0.437")): c(f"S3.2 RR k={kk} (k-means)", x, g("rr_km_full", k=kk))
+c("S3.2 AG sigma=0.1", "0.690", g("ag_km_full", sep=0.1)); c("S3.2 AG sigma=0.1", "0.662", g("ag_hc_full", sep=0.1))
+c("S3.2 AG sigma=10", "0.980", g("ag_km_full", sep=10.0)); c("S3.2 AG sigma=10", "0.974", g("ag_hc_full", sep=10.0))
+c("S3.2 AG overall", "0.841", g("ag_km_full"), at="overall agreement of"); c("S3.2 AG overall", "0.814", g("ag_hc_full"))
+c("S3.2 orig. recovery sigma=0.1", "0.244", g("or_km_full", sep=0.1)); c("S3.2 orig. recovery sigma=0.1", "0.339", g("or_hc_full", sep=0.1))
+for kk, x in zip((2, 3, 4), ("0.823", "0.468", "0.436")): c(f"S3.2 RR k={kk} (k-means)", x, g("rr_km_full", k=kk))
 c("S3.2 RR k>=3, sigma<=2, max", "0.12", float(S[(S.k >= 3) & (S.sep <= 2)].groupby(["k", "sep"])[["rr_km_full", "rr_hc_full"]].mean().max().max()))
 c("S3.2 RR k>=3, sigma=10, min (exceeds)", "0.90", float(S[(S.k >= 3) & (S.sep == 10)].groupby("k")[["rr_km_full", "rr_hc_full"]].mean().min().min()), "gt:0.90")
-for kk, x in zip((2, 3, 4), ("0.847", "0.838", "0.833")): c(f"S3.2 AG k={kk} (k-means)", x, g("ag_km_full", k=kk))
-c("S3.2 eta2 RR sep", "0.565", E["rr_km_full"]["sep"]); c("S3.2 eta2 RR sep", "0.577", E["rr_hc_full"]["sep"])
-c("S3.2 eta2 RR k", "0.287", E["rr_km_full"]["k"]); c("S3.2 eta2 RR k", "0.357", E["rr_hc_full"]["k"])
-c("S3.2 eta2 AG sep", "0.245", E["ag_km_full"]["sep"]); c("S3.2 eta2 AG sep", "0.229", E["ag_hc_full"]["sep"])
-c("S3.2 eta2 AG rho", "0.141", E["ag_km_full"]["rho"]); c("S3.2 eta2 AG rho", "0.075", E["ag_hc_full"]["rho"])
-c("S3.2 eta2 AG distribution", "0.019", E["ag_km_full"]["distribution"]); c("S3.2 eta2 AG distribution", "0.105", E["ag_hc_full"]["distribution"])
-c("S3.2 eta2 AG k (below)", "0.001", max(E["ag_km_full"]["k"], E["ag_hc_full"]["k"]), "lt:0.001")
-c("S3.2 R2 main effects AG", "0.340", E["ag_km_full"]["R2"]); c("S3.2 R2 main effects AG", "0.349", E["ag_hc_full"]["R2"])
-c("S3.2 R2 two-way AG", "0.606", E2["ag_km_full"]["R2"]); c("S3.2 R2 two-way AG", "0.605", E2["ag_hc_full"]["R2"])
-c("S3.2 eta2 rho x sep", "0.282", E2["ag_km_full"]["rho:sep"]); c("S3.2 eta2 rho x sep", "0.179", E2["ag_hc_full"]["rho:sep"])
+for kk, x in zip((2, 3, 4), ("0.852", "0.843", "0.828")): c(f"S3.2 AG k={kk} (k-means)", x, g("ag_km_full", k=kk))
+c("S3.2 eta2 RR sep", "0.561", E["rr_km_full"]["sep"]); c("S3.2 eta2 RR sep", "0.576", E["rr_hc_full"]["sep"])
+c("S3.2 eta2 RR k", "0.292", E["rr_km_full"]["k"]); c("S3.2 eta2 RR k", "0.356", E["rr_hc_full"]["k"])
+c("S3.2 eta2 AG sep", "0.235", E["ag_km_full"]["sep"]); c("S3.2 eta2 AG sep", "0.225", E["ag_hc_full"]["sep"])
+c("S3.2 eta2 AG rho", "0.139", E["ag_km_full"]["rho"]); c("S3.2 eta2 AG rho", "0.078", E["ag_hc_full"]["rho"])
+c("S3.2 eta2 AG distribution", "0.017", E["ag_km_full"]["distribution"]); c("S3.2 eta2 AG distribution", "0.103", E["ag_hc_full"]["distribution"])
+c("S3.2 eta2 AG k (about)", "0.002", max(E["ag_km_full"]["k"], E["ag_hc_full"]["k"]), at="with $k$ at about"); c("S3.2 eta2 AG k (about, min)", "0.002", min(E["ag_km_full"]["k"], E["ag_hc_full"]["k"]), at="with $k$ at about")
+c("S3.2 R2 main effects AG", "0.330", E["ag_km_full"]["R2"]); c("S3.2 R2 main effects AG", "0.351", E["ag_hc_full"]["R2"])
+c("S3.2 R2 two-way AG", "0.589", E2["ag_km_full"]["R2"]); c("S3.2 R2 two-way AG", "0.610", E2["ag_hc_full"]["R2"])
+c("S3.2 eta2 rho x sep", "0.267", E2["ag_km_full"]["rho:sep"]); c("S3.2 eta2 rho x sep", "0.172", E2["ag_hc_full"]["rho:sep"])
 # Table 2 footnote
-c("Table 2 note: collapse cells k-means", "22", COL[("full", "km")]["n"], "int"); c("Table 2 note: collapse cells Ward", "26", COL[("full", "hc")]["n"], "int")
-c("Table 2 note: share of evaluations", "15.3", COL[("full", "km")]["evals"], "pct"); c("Table 2 note: share of evaluations", "18.1", COL[("full", "hc")]["evals"], "pct")
+c("Table 2 note: collapse cells k-means", "22", COL[("full", "km")]["n"], "int"); c("Table 2 note: collapse cells Ward", "27", COL[("full", "hc")]["n"], "int")
+c("Table 2 note: share of evaluations", "15.3", COL[("full", "km")]["evals"], "pct"); c("Table 2 note: share of evaluations", "18.8", COL[("full", "hc")]["evals"], "pct")
 for a in ("km", "hc"):
-    c(f"Table 2 note: AG inside ({A[a]})", {"km": "0.955", "hc": "0.929"}[a], COL[("full", a)]["inside"])
-    c(f"Table 2 note: AG outside ({A[a]})", {"km": "0.799", "hc": "0.762"}[a], COL[("full", a)]["outside"])
+    c(f"Table 2 note: AG inside ({A[a]})", {"km": "0.955", "hc": "0.919"}[a], COL[("full", a)]["inside"])
+    c(f"Table 2 note: AG outside ({A[a]})", {"km": "0.800", "hc": "0.764"}[a], COL[("full", a)]["outside"])
 c("Table 2 note: all collapse cells at sigma<=2", "2", max(COL[(r, a)]["maxsep"] for r in ("full", "capped") for a in ("km", "hc")), "le:2", words="All collapse cells lie at")
 # 3.2 further patterns
-c("S3.2 AG rho=0.4 vs 0 (k-means)", "0.925", g("ag_km_full", rho=0.4)); c("S3.2 AG rho=0.4 vs 0 (k-means)", "0.753", g("ag_km_full", rho=0.0))
-c("S3.2 AG rho=0.4 vs 0 (Ward)", "0.877", g("ag_hc_full", rho=0.4)); c("S3.2 AG rho=0.4 vs 0 (Ward)", "0.744", g("ag_hc_full", rho=0.0))
-c("S3.2 khatR=2, sigma<=2, rho=0.4", "91.1", SH[(0.4, "km")], "pct"); c("S3.2 khatR=2, sigma<=2, rho=0.4", "87.8", SH[(0.4, "hc")], "pct")
-c("S3.2 khatR=2, sigma<=2, rho=0", "38.3", SH[(0.0, "km")], "pct"); c("S3.2 khatR=2, sigma<=2, rho=0", "62.2", SH[(0.0, "hc")], "pct")
+c("S3.2 AG rho=0.4 vs 0 (k-means)", "0.925", g("ag_km_full", rho=0.4)); c("S3.2 AG rho=0.4 vs 0 (k-means)", "0.758", g("ag_km_full", rho=0.0))
+c("S3.2 AG rho=0.4 vs 0 (Ward)", "0.879", g("ag_hc_full", rho=0.4)); c("S3.2 AG rho=0.4 vs 0 (Ward)", "0.748", g("ag_hc_full", rho=0.0))
+c("S3.2 khatR=2, sigma<=2, rho=0.4", "90.6", SH[(0.4, "km")], "pct"); c("S3.2 khatR=2, sigma<=2, rho=0.4", "86.7", SH[(0.4, "hc")], "pct")
+c("S3.2 khatR=2, sigma<=2, rho=0", "41.1", SH[(0.0, "km")], "pct"); c("S3.2 khatR=2, sigma<=2, rho=0", "61.7", SH[(0.0, "hc")], "pct")
 ge6 = S[S.sep >= 6]
-c("S3.2 AG sigma>=6 rho=0.4/0 (k-means)", "0.948", mean(ge6, "ag_km_full", rho=0.4)); c("S3.2 AG sigma>=6 rho=0.4/0 (k-means)", "0.960", mean(ge6, "ag_km_full", rho=0.0))
-c("S3.2 AG sigma>=6 rho=0.4/0 (Ward)", "0.914", mean(ge6, "ag_hc_full", rho=0.4)); c("S3.2 AG sigma>=6 rho=0.4/0 (Ward)", "0.944", mean(ge6, "ag_hc_full", rho=0.0))
+c("S3.2 AG sigma>=6 rho=0.4/0 (k-means)", "0.945", mean(ge6, "ag_km_full", rho=0.4)); c("S3.2 AG sigma>=6 rho=0.4/0 (k-means)", "0.955", mean(ge6, "ag_km_full", rho=0.0), at="$0.945$ versus")
+c("S3.2 AG sigma>=6 rho=0.4/0 (Ward)", "0.916", mean(ge6, "ag_hc_full", rho=0.4)); c("S3.2 AG sigma>=6 rho=0.4/0 (Ward)", "0.939", mean(ge6, "ag_hc_full", rho=0.0))
 le2S = S[S.sep <= 2]
-XS = ("0.536", "0.703", "0.839")
+XS = ("0.527", "0.722", "0.850")
 for i, pp in enumerate((2, 5, 10)): c(f"S3.2 Ward AG sigma<=2 p={pp}", XS[i], mean(le2S, "ag_hc_full", p=pp), at=seq(XS, i, "rises with $p$ ("))
-c("S3.2 khatR=2 at p=10, sigma<=2", "80.8", COL[("full", "km")]["p10"], "pct"); c("S3.2 khatR=2 at p=10, sigma<=2", "90.0", COL[("full", "hc")]["p10"], "pct")
-for pp, x, y in zip((2, 5, 10), ("0.976", "0.903", "0.899"), ("0.976", "0.853", "0.818")):
+c("S3.2 khatR=2 at p=10, sigma<=2", "84.2", COL[("full", "km")]["p10"], "pct"); c("S3.2 khatR=2 at p=10, sigma<=2", "90.0", COL[("full", "hc")]["p10"], "pct")
+for pp, x, y in zip((2, 5, 10), ("0.981", "0.894", "0.885"), ("0.979", "0.864", "0.803")):
     c(f"S3.2 AG sigma=6 p={pp}", x, g("ag_km_full", sep=6.0, p=pp), at="$k$-means" if pp == 2 else None)
     c(f"S3.2 AG sigma=6 p={pp} (Ward)", y, g("ag_hc_full", sep=6.0, p=pp), at="Ward" if pp == 2 else None)
 # 3.3 null
-c("S3.3 AG0 overall", "0.871", g("ag0_km")); c("S3.3 AG0 overall", "0.826", g("ag0_hc"))
-c("S3.3 excess overall", "-0.032", g("ex_km")); c("S3.3 excess overall", "-0.016", g("ex_hc"))
-for a, (n1, n2, n3, pv) in (("km", ("99", "10", "35", "1.1e-11")), ("hc", ("90", "30", "24", "4.8e-6"))):
+c("S3.3 AG0 overall", "0.886", g("ag0_km")); c("S3.3 AG0 overall", "0.835", g("ag0_hc"), at="$k$-means and")
+c("S3.3 excess overall", "-0.045", g("ex_km")); c("S3.3 excess overall", "-0.022", g("ex_hc"))
+for a, (n1, n2, n3, pv) in (("km", ("101", "10", "33", "3.4e-15")), ("hc", ("96", "24", "24", "1.1e-9"))):
     t = T[f"AGnull_{a}"]
     c(f"S3.3 AG below null ({A[a]})", n1, t["neg"], "int"); c(f"S3.3 AG above null ({A[a]})", n2, t["pos"], "int", at="$k$-means (" if a == "km" else "for Ward (")
-    c(f"S3.3 ties ({A[a]})", n3, t["tie"], "int"); c(f"S3.3 Wilcoxon p ({A[a]})", pv, t["p"], "p")
-c("S3.3 bootstrap fails", "12.9", 1 - g("ag0_km"), "pct"); c("S3.3 bootstrap fails", "17.4", 1 - g("ag0_hc"), "pct")
-c("S3.3 independent pairs", "0.801", g("pair_km")); c("S3.3 independent pairs", "0.767", g("pair_hc"))
+    c(f"S3.3 ties ({A[a]})", n3, t["tie"], "int", at="above,"); c(f"S3.3 Wilcoxon p ({A[a]})", pv, t["p"], "p")
+c("S3.3 bootstrap fails", "11.4", 1 - g("ag0_km"), "pct"); c("S3.3 bootstrap fails", "16.5", 1 - g("ag0_hc"), "pct")
+c("S3.3 independent pairs", "0.799", g("pair_km")); c("S3.3 independent pairs", "0.778", g("pair_hc"))
 # 3.4 geometry
-c("S3.4 MCD sigma=0.1", "0.604", g("o_mcd_km", sep=0.1)); c("S3.4 MCD sigma=0.1", "0.859", g("o_mcd_hc", sep=0.1))
-c("S3.4 MCD sigma=10", "0.090", g("o_mcd_km", sep=10.0)); c("S3.4 MCD sigma=10", "0.095", g("o_mcd_hc", sep=10.0))
-c("S3.4 MVD sigma=0.1", "0.353", g("o_mvd_km", sep=0.1)); c("S3.4 MVD sigma=0.1", "0.613", g("o_mvd_hc", sep=0.1))
-c("S3.4 MVD sigma=10", "0.112", g("o_mvd_km", sep=10.0)); c("S3.4 MVD sigma=10", "0.133", g("o_mvd_hc", sep=10.0))
-c("S3.4 observed lower for k-means: MCD", "133", T["obs_mcd"]["neg"], "int"); c("S3.4 ... MVD", "144", T["obs_mvd"]["neg"], "int", at="for MCD, in all")
-c("S3.4 ... Delta G", "138", T["obs_dgini"]["neg"], "int", at="for MVD and in")
+c("S3.4 MCD sigma=0.1", "0.607", g("o_mcd_km", sep=0.1)); c("S3.4 MCD sigma=0.1", "0.869", g("o_mcd_hc", sep=0.1))
+c("S3.4 MCD sigma=10", "0.090", g("o_mcd_km", sep=10.0)); c("S3.4 MCD sigma=10", "0.096", g("o_mcd_hc", sep=10.0))
+c("S3.4 MVD sigma=0.1", "0.362", g("o_mvd_km", sep=0.1)); c("S3.4 MVD sigma=0.1", "0.625", g("o_mvd_hc", sep=0.1))
+c("S3.4 MVD sigma=10", "0.113", g("o_mvd_km", sep=10.0)); c("S3.4 MVD sigma=10", "0.136", g("o_mvd_hc", sep=10.0))
+c("S3.4 observed lower for k-means: MCD", "133", T["obs_mcd"]["neg"], "int"); c("S3.4 ... MVD", "143", T["obs_mvd"]["neg"], "int", at="for MCD, in")
+c("S3.4 ... Delta G", "137", T["obs_dgini"]["neg"], "int", at="for MVD and in")
 c("S3.4 obs. k-means vs Ward p (max of 3)", "1e-20", max(T[f"obs_{m}"]["p"] for m in ("mcd", "mvd", "dgini")), "lt:1e-20", at="paired Wilcoxon")
-for m, (fk, ok, fh, oh) in (("mcd", ("0.222", "0.303", "0.403", "0.460")), ("mvd", ("0.150", "0.219", "0.324", "0.392")),
-                            ("dgini", ("0.021", "0.030", "0.053", "0.061"))):
+for m, (fk, ok, fh, oh) in (("mcd", ("0.224", "0.303", "0.406", "0.460")), ("mvd", ("0.153", "0.223", "0.321", "0.392")),
+                            ("dgini", ("0.022", "0.030", "0.053", "0.061"))):
     c(f"S3.4 floor/observed {m}", fk, g(f"fl_{m}_km"), at="for MVD, and" if m == "dgini" else None)
     c(f"S3.4 floor/observed {m}", ok, g(f"o_{m}_km"), at=f"${fk}$ of")
     c(f"S3.4 floor/observed {m}", fh, g(f"fl_{m}_hc"), at=f"${ok}$")
     c(f"S3.4 floor/observed {m}", oh, g(f"o_{m}_hc"), at=f"${fh}$ of")
-DG = ("138", "0.030", "0.061", "0.021", "0.053")  # k-means vs Ward Delta G, repeated at the end of 3.4
+DG = ("137", "0.030", "0.061", "0.022", "0.053")  # k-means vs Ward Delta G, repeated at the end of 3.4
 c("S3.4 Delta G lower for k-means (again)", DG[0], T["obs_dgini"]["neg"], "int", at="Ward (in")
 c("S3.4 Delta G observed (again)", DG[1], g("o_dgini_km"), at="scenarios;"); c("S3.4 Delta G observed (again, Ward)", DG[2], g("o_dgini_hc"), at=f"${DG[1]}$ versus")
 c("S3.4 Delta G floor (again)", DG[3], g("fl_dgini_km"), at="ordering ("); c("S3.4 Delta G floor (again, Ward)", DG[4], g("fl_dgini_hc"), at=f"${DG[3]}$ versus")
-for m, x in (("mcd", "121"), ("mvd", "135"), ("dgini", "132")): c(f"S3.4 floor lower for k-means: {m}", x, T[f"floor_{m}"]["neg"], "int")
-for m, (xk, xh) in (("mcd", ("144", "143")), ("mvd", ("144", "141")), ("dgini", ("144", "129"))):
-    c(f"S3.4 positive CART excess {m} k-means", xk, T[f"cart_{m}_km"]["pos"], "int", at={"mcd": "(MCD", "mvd": "Ward; MVD", "dgini": "; $\\Delta G$"}[m]); c(f"S3.4 positive CART excess {m} Ward", xh, T[f"cart_{m}_hc"]["pos"], "int")
-c("S3.4 CART excess p (max of 6)", "1e-20", max(T[f"cart_{m}_{a}"]["p"] for m in ("mcd", "mvd", "dgini") for a in ("km", "hc")), "lt:1e-20", at="; $p <")
-for m, (xk, xh, pv) in (("mcd", ("0.081", "0.057", "8.8e-6")), ("mvd", ("0.069", "0.068", "0.973")), ("dgini", ("0.009", "0.008", "0.462"))):
+for m, x in (("mcd", "121"), ("mvd", "135"), ("dgini", "129")): c(f"S3.4 floor lower for k-means: {m}", x, T[f"floor_{m}"]["neg"], "int")
+for m, (xk, xh) in (("mcd", ("144", "140")), ("mvd", ("144", "140")), ("dgini", ("144", "125"))):
+    c(f"S3.4 positive CART excess {m} k-means", xk, T[f"cart_{m}_km"]["pos"], "int", at={"mcd": "(MCD", "mvd": "Ward; MVD", "dgini": "; $\\Delta G$"}[m]); c(f"S3.4 positive CART excess {m} Ward", xh, T[f"cart_{m}_hc"]["pos"], "int", at={"mcd": "MCD", "mvd": "MVD", "dgini": "$\\Delta G$"}[m] + f" {xk} and")
+c("S3.4 CART excess p (max of 6)", "1e-19", max(T[f"cart_{m}_{a}"]["p"] for m in ("mcd", "mvd", "dgini") for a in ("km", "hc")), "lt:1e-19", at="; $p <")
+for m, (xk, xh, pv) in (("mcd", ("0.079", "0.054", "9.5e-6")), ("mvd", ("0.070", "0.071", "0.913")), ("dgini", ("0.008", "0.007", "0.322"))):
     c(f"S3.4 excess {m}", xk, g(f"ex_{m}_km"), at={"mcd": "larger for MCD (", "mvd": "similar for MVD (", "dgini": "equal for $\\Delta G$ ("}[m])
     c(f"S3.4 excess {m}", xh, g(f"ex_{m}_hc"), at=f"${xk}$ versus"); c(f"S3.4 excess {m} p", pv, T[f"exdiff_{m}"]["p"], "p")
     if m != "dgini":  # repeated where the excess is split into trees and extra resampling
         c(f"S3.4 excess {m} (tree split)", xk, g(f"ex_{m}_km"), at="of"); c(f"S3.4 excess {m} (tree split, Ward)", xh, g(f"ex_{m}_hc"), at="of")
-c("S3.4 MCDsd sigma=0.1", "0.605", g("o_mcd_sd_km", sep=0.1)); c("S3.4 MCDsd sigma=10", "0.189", g("o_mcd_sd_km", sep=10.0))
-c("S3.4 MCDsd sigma=0.1 (Ward)", "0.860", g("o_mcd_sd_hc", sep=0.1)); c("S3.4 MCDsd sigma=10 (Ward)", "0.201", g("o_mcd_sd_hc", sep=10.0))
+c("S3.4 MCDsd sigma=0.1", "0.608", g("o_mcd_sd_km", sep=0.1)); c("S3.4 MCDsd sigma=10", "0.198", g("o_mcd_sd_km", sep=10.0))
+c("S3.4 MCDsd sigma=0.1 (Ward)", "0.870", g("o_mcd_sd_hc", sep=0.1)); c("S3.4 MCDsd sigma=10 (Ward)", "0.215", g("o_mcd_sd_hc", sep=10.0))
 c("S3.4 MCDsd excess 'about'", "0.10", g("ex_mcd_sd_km"), at="centroids by about"); c("S3.4 MCDsd excess 'about'", "0.08", g("ex_mcd_sd_hc"))
-c("S3.4 RVD observed", "8.2", g("o_rvd_km"), "pct"); c("S3.4 RVD observed", "15.2", g("o_rvd_hc"), "pct")
-c("S3.4 RVD floor (points)", "5.5", g("fl_rvd_km"), "pct", at="of which"); c("S3.4 RVD floor (points)", "12.6", g("fl_rvd_hc"), "pct")
-c("S3.4 RVD excess 'about 2.7 points'", "2.7", g("ex_rvd_km"), "pct")
-c("S3.4 RVD excess", "0.027", g("ex_rvd_km")); c("S3.4 RVD excess", "0.026", g("ex_rvd_hc"), at="versus"); c("S3.4 RVD excess p", "0.891", T["exdiff_rvd"]["p"], "p")
-XK, XH = ("0.022", "0.021", "0.030", "0.035"), ("0.015", "0.013", "0.036", "0.041")
+c("S3.4 RVD observed", "9.0", g("o_rvd_km"), "pct"); c("S3.4 RVD observed", "16.4", g("o_rvd_hc"), "pct")
+c("S3.4 RVD floor (points)", "5.7", g("fl_rvd_km"), "pct", at="of which"); c("S3.4 RVD floor (points)", "13.1", g("fl_rvd_hc"), "pct")
+c("S3.4 RVD excess 'about 2.7 points'", "3.3", g("ex_rvd_km"), "pct")
+c("S3.4 RVD excess", "0.033", g("ex_rvd_km"), at="for both ("); c("S3.4 RVD excess", "0.032", g("ex_rvd_hc"), at="versus"); c("S3.4 RVD excess p", "0.765", T["exdiff_rvd"]["p"], "p")
+XK, XH = ("0.021", "0.021", "0.038", "0.052"), ("0.013", "0.013", "0.048", "0.055")
 for i, (sp, xk, xh) in enumerate(zip(SEPS, XK, XH)):
     c(f"S3.4 RVD excess sigma={sp:g}", xk, g("ex_rvd_km", sep=sp), at=seq(XK, i, "separation ($k$-means"))
     c(f"S3.4 RVD excess sigma={sp:g} (Ward)", xh, g("ex_rvd_hc", sep=sp), at=seq(XH, i, "$\\sigma$; Ward"))
-for pp, m_ in ((2, "0.06"), (10, "0.39")): c(f"S3.4 MVD p={pp} (k-means)", m_, g("o_mvd_km", p=pp), "d2")
-c("S3.4 MVD p=2 (Ward)", "0.13", g("o_mvd_hc", p=2)); c("S3.4 MVD p=10 (Ward)", "0.65", g("o_mvd_hc", p=10))
-XK, XH, EK, EH = ("0.032", "0.040", "0.039"), ("0.067", "0.078", "0.065"), ("0.008", "0.011", "0.013"), ("0.006", "0.010", "0.014")
+for pp, m_ in ((2, "0.07"), (10, "0.40")): c(f"S3.4 MVD p={pp} (k-means)", m_, g("o_mvd_km", p=pp), "d2")
+c("S3.4 MVD p=2 (Ward)", "0.14", g("o_mvd_hc", p=2)); c("S3.4 MVD p=10 (Ward)", "0.65", g("o_mvd_hc", p=10))
+XK, XH, EK, EH = ("0.033", "0.041", "0.040"), ("0.068", "0.078", "0.065"), ("0.008", "0.011", "0.014"), ("0.005", "0.011", "0.015")
 for i, pp in enumerate((2, 5, 10)):
     c(f"S3.4 MVD/p p={pp}", XK[i], g("o_mvd_pc_km", p=pp), at=seq(XK, i, "constant ($k$-means"))
     c(f"S3.4 MVD/p p={pp} (Ward)", XH[i], g("o_mvd_pc_hc", p=pp), at=seq(XH, i, "10$; Ward"))
     c(f"S3.4 MVD/p excess p={pp}", EK[i], g("ex_mvd_pc_km", p=pp), at=seq(EK, i, "with $p$ ($k$-means"))
     c(f"S3.4 MVD/p excess p={pp} (Ward)", EH[i], g("ex_mvd_pc_hc", p=pp), at=seq(EH, i, f"${EK[-1]}$; Ward"))
-c("S3.4 dG Normal/Gamma k-means", "0.028", g("o_dgini_km", distribution="normal")); c("S3.4 dG Normal/Gamma k-means", "0.032", g("o_dgini_km", distribution="gamma"), at="versus")
+c("S3.4 dG Normal/Gamma k-means", "0.028", g("o_dgini_km", distribution="normal")); c("S3.4 dG Normal/Gamma k-means", "0.033", g("o_dgini_km", distribution="gamma"), at="versus")
 c("S3.4 dG Normal/Gamma Ward", "0.057", g("o_dgini_hc", distribution="normal"), at="for $k$-means,")
 c("S3.4 dG Normal/Gamma Ward", "0.065", g("o_dgini_hc", distribution="gamma"), at="versus")
 # 3.5 distribution
-for dist, xk, xh, ok, oh in (("normal", "86.2", "84.5", "90.0", "91.1"), ("gamma", "75.9", "73.2", "80.0", "78.9")):
+for dist, xk, xh, ok, oh in (("normal", "86.2", "84.5", "90.0", "91.1"), ("gamma", "75.4", "73.1", "81.1", "80.0")):
     c(f"S3.5 RR sigma=6 {dist}", xk, g("rr_km_full", sep=6.0, distribution=dist), "pct"); c(f"S3.5 RR sigma=6 {dist} (Ward)", xh, g("rr_hc_full", sep=6.0, distribution=dist), "pct")
     c(f"S3.5 orig. recovery sigma=6 {dist}", ok, g("or_km_full", sep=6.0, distribution=dist), "pct"); c(f"S3.5 orig. recovery sigma=6 {dist} (Ward)", oh, g("or_hc_full", sep=6.0, distribution=dist), "pct")
-for sp, nk, gk, nh, gh in ((0.1, "0.665", "0.702", "0.782", "0.511"), (2.0, "0.879", "0.648", "0.873", "0.603"),
-                           (6.0, "0.947", "0.906", "0.924", "0.841"), (10.0, "0.983", "0.981", "0.982", "0.969")):
+for sp, nk, gk, nh, gh in ((0.1, "0.665", "0.714", "0.782", "0.543"), (2.0, "0.879", "0.670", "0.873", "0.601"),
+                           (6.0, "0.947", "0.893", "0.924", "0.839"), (10.0, "0.983", "0.977", "0.982", "0.966")):
     c(f"S3.5 AG Normal sigma={sp:g}", nk, g("ag_km_full", sep=sp, distribution="normal")); c(f"S3.5 AG Gamma sigma={sp:g}", gk, g("ag_km_full", sep=sp, distribution="gamma"))
     c(f"S3.5 AG Normal sigma={sp:g} (Ward)", nh, g("ag_hc_full", sep=sp, distribution="normal")); c(f"S3.5 AG Gamma sigma={sp:g} (Ward)", gh, g("ag_hc_full", sep=sp, distribution="gamma"))
     c(f"S3.6 AG Gamma sigma={sp:g}", gk, g("ag_km_full", sep=sp, distribution="gamma"))  # repeated in S3.6
     c(f"S3.6 AG Gamma sigma={sp:g} (Ward)", gh, g("ag_hc_full", sep=sp, distribution="gamma"), at=f"${gk}$ versus")
 c("S3.6 AG Normal sigma=0.1 (Ward)", "0.782", g("ag_hc_full", sep=0.1, distribution="normal"), at="numerically higher (")
 c("S3.6 AG Normal sigma=0.1", "0.665", g("ag_km_full", sep=0.1, distribution="normal"), at="versus")
-c("S3.5 Ward AG0 sigma=0.1 Gamma", "0.515", g("ag0_hc", sep=0.1, distribution="gamma"), at="$\\mathrm{AG}_0$ is")
-c("S3.5 Ward AG0 sigma=0.1 Gamma (again)", "0.515", g("ag0_hc", sep=0.1, distribution="gamma"), at="versus"); c("S3.5 Ward AG0 sigma=0.1 Normal", "0.773", g("ag0_hc", sep=0.1, distribution="normal"))
+c("S3.5 Ward AG0 sigma=0.1 Gamma", "0.527", g("ag0_hc", sep=0.1, distribution="gamma"), at="$\\mathrm{AG}_0$ is")
+c("S3.5 Ward AG0 sigma=0.1 Gamma (again)", "0.527", g("ag0_hc", sep=0.1, distribution="gamma"), at="versus"); c("S3.5 Ward AG0 sigma=0.1 Normal", "0.807", g("ag0_hc", sep=0.1, distribution="normal"))
 gx = [g("ex_hc", sep=sp, distribution="gamma") for sp in SEPS]
-c("S3.5 Ward Gamma excess, min", "-0.041", min(gx)); c("S3.5 Ward Gamma excess, max", "-0.004", max(gx))
-c("S3.5 k-means AG0 Gamma sigma=0.1", "0.788", g("ag0_km", sep=0.1, distribution="gamma")); c("S3.5 k-means AG0 Gamma sigma=2", "0.726", g("ag0_km", sep=2.0, distribution="gamma"))
-c("S3.5 Ward AG0 Gamma sigma=2", "0.623", g("ag0_hc", sep=2.0, distribution="gamma"), at="versus")
-c("S3.5 k-means Gamma excess sigma=0.1", "-0.086", g("ex_km", sep=0.1, distribution="gamma")); c("S3.5 k-means Gamma excess sigma=2", "-0.078", g("ex_km", sep=2.0, distribution="gamma"))
-c("S3.5 Normal excess", "-0.011", g("ex_km", distribution="normal")); c("S3.5 Normal excess (Ward)", "-0.012", g("ex_hc", distribution="normal"))
-NORM1 = max(abs(g(f"ex_{a}", distribution="normal")) for a in ("km", "hc"))
-for w in ("S3.5", "S5 Discussion"): c(f"{w} Normal excess 'within about one point'", "0.01", NORM1, "le:0.0149", words="within about one point")
+c("S3.5 Ward Gamma excess, min", "-0.047", min(gx)); c("S3.5 Ward Gamma excess, max", "0.015", max(gx))
+c("S3.5 k-means AG0 Gamma sigma=0.1", "0.787", g("ag0_km", sep=0.1, distribution="gamma")); c("S3.5 k-means AG0 Gamma sigma=2", "0.762", g("ag0_km", sep=2.0, distribution="gamma"))
+c("S3.5 Ward AG0 Gamma sigma=2", "0.645", g("ag0_hc", sep=2.0, distribution="gamma"), at="versus")
+c("S3.5 k-means Gamma excess sigma=0.1", "-0.073", g("ex_km", sep=0.1, distribution="gamma")); c("S3.5 k-means Gamma excess sigma=2", "-0.092", g("ex_km", sep=2.0, distribution="gamma"))
+c("S3.5 Normal excess", "-0.035", g("ex_km", distribution="normal")); c("S3.5 Normal excess (Ward)", "-0.021", g("ex_hc", distribution="normal"))
 # 3.6 algorithms
-c("S3.6 AG overall", "0.839", g("ag_km_full")); c("S3.6 AG overall", "0.811", g("ag_hc_full"))
-c("S3.6 AG0 overall", "0.871", g("ag0_km")); c("S3.6 AG0 overall", "0.826", g("ag0_hc"))
-c("S3.6 RR overall", "0.575", g("rr_km_full")); c("S3.6 RR overall", "0.579", g("rr_hc_full"))
-c("S3.6 RR W", "3508.5", T["RR"]["W"], "W"); c("S3.6 RR p", "0.750", T["RR"]["p"], "p", at="$p =")
-c("S3.6 same outcome (RR)", "92.0", same_rr, "pct")
-c("S3.6 AG higher/lower/ties", "90", T["AG"]["pos"], "int"); c("S3.6 AG lower", "30", T["AG"]["neg"], "int"); c("S3.6 AG ties", "24", T["AG"]["tie"], "int")
-c("S3.6 AG W", "2088.5", T["AG"]["W"], "W"); c("S3.6 AG p", "5.4e-5", T["AG"]["p"], "p")
-c("S3.6 Gamma AG", "0.809", g("ag_km_full", distribution="gamma")); c("S3.6 Gamma AG", "0.731", g("ag_hc_full", distribution="gamma"))
-c("S3.6 Gamma higher in", "59", T["AG_gamma"]["pos"], "int"); c("S3.6 Gamma p", "2.6e-6", T["AG_gamma"]["p"], "p")
-for sp, pv in ((0.1, "0.002"), (6.0, "0.001"), (10.0, "0.006"), (2.0, "0.099")): c(f"S3.6 Gamma sigma={sp:g} p", pv, T[f"AG_gamma_{sp}"]["p"], "p")
+c("S3.6 AG overall", "0.841", g("ag_km_full")); c("S3.6 AG overall", "0.814", g("ag_hc_full"), at="$0.841$ versus")
+c("S3.6 AG0 overall", "0.886", g("ag0_km")); c("S3.6 AG0 overall", "0.835", g("ag0_hc"))
+c("S3.6 RR overall", "0.576", g("rr_km_full")); c("S3.6 RR overall", "0.579", g("rr_hc_full"))
+c("S3.6 RR W", "3532.5", T["RR"]["W"], "W"); c("S3.6 RR p", "0.798", T["RR"]["p"], "p", at="$p =")
+c("S3.6 same outcome (RR)", "91.9", same_rr, "pct")
+c("S3.6 AG higher/lower/ties", "91", T["AG"]["pos"], "int"); c("S3.6 AG lower", "29", T["AG"]["neg"], "int"); c("S3.6 AG ties", "24", T["AG"]["tie"], "int")
+c("S3.6 AG W", "1968", T["AG"]["W"], "W"); c("S3.6 AG p", "1.3e-5", T["AG"]["p"], "p")
+c("S3.6 Gamma AG", "0.814", g("ag_km_full", distribution="gamma"), at="Gamma data ("); c("S3.6 Gamma AG", "0.737", g("ag_hc_full", distribution="gamma"))
+c("S3.6 Gamma higher in", "60", T["AG_gamma"]["pos"], "int"); c("S3.6 Gamma p", "4.1e-7", T["AG_gamma"]["p"], "p")
+for sp, pv in ((0.1, "0.004"), (6.0, "0.001"), (10.0, "0.013"), (2.0, "0.038")): c(f"S3.6 Gamma sigma={sp:g} p", pv, T[f"AG_gamma_{sp}"]["p"], "p", at=", $p =")
 c("S3.6 Normal AG", "0.869", g("ag_km_full", distribution="normal")); c("S3.6 Normal AG", "0.890", g("ag_hc_full", distribution="normal"))
-c("S3.6 Normal p", "0.595", T["AG_normal"]["p"], "p"); c("S3.6 Normal sigma=0.1 p", "0.136", T["AG_normal_0.1"]["p"], "p")
-c("S3.6 null W", "966", T["null"]["W"], "W"); c("S3.6 null p", "6.0e-5", T["null"]["p"], "p")
-c("S3.6 Gamma AG0", "0.863", g("ag0_km", distribution="gamma")); c("S3.6 Gamma AG0", "0.750", g("ag0_hc", distribution="gamma"), at="against"); c("S3.6 Gamma null p", "6.3e-7", T["null_gamma"]["p"], "p")
-c("S3.6 Normal AG0", "0.880", g("ag0_km", distribution="normal")); c("S3.6 Normal AG0", "0.902", g("ag0_hc", distribution="normal")); c("S3.6 Normal null p", "0.900", T["null_normal"]["p"], "p")
-c("S3.6 difference in excess", "-0.017", g("ex_km") - g("ex_hc")); c("S3.6 excess W", "2846", T["ex"]["W"], "W"); c("S3.6 excess p", "0.040", T["ex"]["p"], "p")
-c("S3.6 Gamma difference in excess", "-0.034", g("ex_km", distribution="gamma") - g("ex_hc", distribution="gamma")); c("S3.6 Gamma excess p", "0.024", T["ex_gamma"]["p"], "p")
-c("S3.6 Gamma diff. in excess sigma=0.1", "-0.082", g("ex_km", sep=0.1, distribution="gamma") - g("ex_hc", sep=0.1, distribution="gamma"))
-c("S3.6 Gamma diff. in excess sigma=2", "-0.058", g("ex_km", sep=2.0, distribution="gamma") - g("ex_hc", sep=2.0, distribution="gamma"))
-c("S3.6 Normal excess p", "0.640", T["ex_normal"]["p"], "p")
-c("S5 Discussion Gamma sigma=2 not significant", "0.05", T["AG_gamma_2.0"]["p"], "gt:0.05", words=r"except $\sigma = 2$")
-c("Supp n50 main-design excess p", "0.040", T["ex"]["p"], "p"); c("Cover letter main-design excess p", "0.040", T["ex"]["p"], "p")
+c("S3.6 Normal p", "0.592", T["AG_normal"]["p"], "p"); c("S3.6 Normal sigma=0.1 p", "0.136", T["AG_normal_0.1"]["p"], "p")
+c("S3.6 null W", "928", T["null"]["W"], "W"); c("S3.6 null p", "1.8e-5", T["null"]["p"], "p")
+c("S3.6 Gamma AG0", "0.868", g("ag0_km", distribution="gamma")); c("S3.6 Gamma AG0", "0.759", g("ag0_hc", distribution="gamma"), at="against"); c("S3.6 Gamma null p", "5.6e-7", T["null_gamma"]["p"], "p")
+c("S3.6 Normal AG0", "0.904", g("ag0_km", distribution="normal")); c("S3.6 Normal AG0", "0.912", g("ag0_hc", distribution="normal")); c("S3.6 Normal null p", "0.629", T["null_normal"]["p"], "p")
+c("S3.6 difference in excess", "-0.023", g("ex_km") - g("ex_hc")); c("S3.6 excess W", "2447", T["ex"]["W"], "W"); c("S3.6 excess p", "0.002", T["ex"]["p"], "p")
+c("S3.6 Gamma difference in excess", "-0.032", g("ex_km", distribution="gamma") - g("ex_hc", distribution="gamma")); c("S3.6 Gamma excess p", "0.009", T["ex_gamma"]["p"], "p")
+c("S3.6 Gamma diff. in excess sigma=0.1", "-0.088", g("ex_km", sep=0.1, distribution="gamma") - g("ex_hc", sep=0.1, distribution="gamma"))
+c("S3.6 Gamma diff. in excess sigma=2", "-0.048", g("ex_km", sep=2.0, distribution="gamma") - g("ex_hc", sep=2.0, distribution="gamma"))
+c("S3.6 Normal excess p", "0.079", T["ex_normal"]["p"], "p")
+GMAX = max(T[f"AG_gamma_{sp}"]["p"] for sp in SEPS)  # k-means above Ward on Gamma data at each separation
+c("S3.6 Gamma significant at every separation", "0.05", GMAX, "lt:0.05", words="significant at every separation")
+c("S5 Discussion Gamma at every separation", "0.05", GMAX, "lt:0.05", words="at every separation, and not on")
+c("Supp n50 main-design excess p", "0.002", T["ex"]["p"], "p"); c("Cover letter main-design excess p", "0.002", T["ex"]["p"], "p")
 sil = {a: [g(f"sil_syn_{a}", sep=sp) - g(f"sil_real_{a}", sep=sp) for sp in SEPS] for a in ("km", "hc")}
-c("S3.6 silhouette max |diff| (Ward, sigma=0.1)", "0.0125", max(abs(x) for v in sil.values() for x in v))
-c("S3.6 silhouette max at Ward sigma=0.1", "0.0125", abs(sil["hc"][0]))
-c("S3.6 silhouette k-means real/syn", "0.396", g("sil_real_km")); c("S3.6 silhouette k-means real/syn", "0.397", g("sil_syn_km"))
+c("S3.6 silhouette max |diff| (Ward, sigma=0.1)", "0.0131", max(abs(x) for v in sil.values() for x in v))
+c("S3.6 silhouette max at Ward sigma=0.1", "0.0131", abs(sil["hc"][0]))
+c("S3.6 silhouette k-means real/syn", "0.397", g("sil_real_km"), at="($k$-means"); c("S3.6 silhouette k-means real/syn", "0.397", g("sil_syn_km"), at="$0.397$ versus")
 c("S3.6 silhouette Ward real/syn", "0.376", g("sil_real_hc")); c("S3.6 silhouette Ward real/syn", "0.377", g("sil_syn_hc"))
 # Discussion (Section 5) -- repeats; listed so that every occurrence is covered
 prev = None
-for x, col, f, at in (("0.684", "ag_km_full", dict(sep=0.1), "rises from"), ("0.646", "ag_hc_full", dict(sep=0.1), "($k$-means) and"),
-                      ("0.982", "ag_km_full", dict(sep=10.0), "overlap to"), ("0.975", "ag_hc_full", dict(sep=10.0), "PREV and"),
-                      ("0.247", "rr_km_full", dict(sep=0.1), "count rises from"), ("0.281", "rr_hc_full", dict(sep=0.1), "PREV and"),
-                      ("0.954", "rr_km_full", dict(sep=10.0), "PREV to"), ("0.950", "rr_hc_full", dict(sep=10.0), "PREV and"),
-                      ("0.819", "rr_km_full", dict(k=2), "planted count ("), ("0.468", "rr_km_full", dict(k=3), "against"),
-                      ("0.437", "rr_km_full", dict(k=4), "PREV and")):
+for x, col, f, at in (("0.690", "ag_km_full", dict(sep=0.1), "rises from"), ("0.662", "ag_hc_full", dict(sep=0.1), "($k$-means) and"),
+                      ("0.980", "ag_km_full", dict(sep=10.0), "overlap to"), ("0.974", "ag_hc_full", dict(sep=10.0), "PREV and"),
+                      ("0.247", "rr_km_full", dict(sep=0.1), "count rises from"), ("0.280", "rr_hc_full", dict(sep=0.1), "PREV and"),
+                      ("0.952", "rr_km_full", dict(sep=10.0), "PREV to"), ("0.949", "rr_hc_full", dict(sep=10.0), "PREV and"),
+                      ("0.823", "rr_km_full", dict(k=2), "planted count ("), ("0.468", "rr_km_full", dict(k=3), "against"),
+                      ("0.436", "rr_km_full", dict(k=4), "PREV and")):
     c("S5 Discussion first finding", x, g(col, **f), at=at.replace("PREV", f"${prev}$")); prev = x
 prev = None
-for x, col, f, at in (("0.839", "ag_km_full", {}, "Ward's linkage ("), ("0.811", "ag_hc_full", {}, "PREV versus"),
-                      ("0.809", "ag_km_full", dict(distribution="gamma"), "Gamma data ("), ("0.731", "ag_hc_full", dict(distribution="gamma"), "PREV versus"),
+for x, col, f, at in (("0.841", "ag_km_full", {}, "Ward's linkage ("), ("0.814", "ag_hc_full", {}, "PREV versus"),
+                      ("0.814", "ag_km_full", dict(distribution="gamma"), "Gamma data ("), ("0.737", "ag_hc_full", dict(distribution="gamma"), "PREV versus"),
                       ("0.869", "ag_km_full", dict(distribution="normal"), "Normal data ("), ("0.890", "ag_hc_full", dict(distribution="normal"), "PREV versus"),
-                      ("0.871", "ag0_km", {}, "$\\mathrm{AG}_0$"), ("0.826", "ag0_hc", {}, "PREV versus")):
+                      ("0.886", "ag0_km", {}, "$\\mathrm{AG}_0$"), ("0.835", "ag0_hc", {}, "PREV versus")):
     c("S5 Discussion second finding", x, g(col, **f), at=at.replace("PREV", f"${prev}$")); prev = x
-c("S5 Discussion second finding: lost beyond resampling", "0.032", -g("ex_km")); c("S5 Discussion second finding: lost beyond resampling", "0.016", -g("ex_hc"))
-c("S5 Discussion third finding: relative dispersion excess", "2.7", g("ex_rvd_km"), "pct")
-for x, v, k, at in (("0.684", g("ag_km_full", sep=0.1), "d", None), ("0.982", g("ag_km_full", sep=10.0), "d", None),
-                    ("0.032", -g("ex_km"), "d", None), ("0.016", -g("ex_hc"), "d", None),
-                    ("0.839", g("ag_km_full"), "d", None), ("0.811", g("ag_hc_full"), "d", None), ("5.4e-5", T["AG"]["p"], "p", None),
-                    ("0.809", g("ag_km_full", distribution="gamma"), "d", None), ("0.731", g("ag_hc_full", distribution="gamma"), "d", None),
+c("S5 Discussion second finding: lost beyond resampling", "0.045", -g("ex_km")); c("S5 Discussion second finding: lost beyond resampling", "0.022", -g("ex_hc"))
+c("S5 Discussion third finding: relative dispersion excess", "3.3", g("ex_rvd_km"), "pct")
+for x, v, k, at in (("0.690", g("ag_km_full", sep=0.1), "d", None), ("0.980", g("ag_km_full", sep=10.0), "d", None),
+                    ("0.045", -g("ex_km"), "d", None), ("0.022", -g("ex_hc"), "d", None),
+                    ("0.841", g("ag_km_full"), "d", None), ("0.814", g("ag_hc_full"), "d", "0.841 versus"), ("1.3e-5", T["AG"]["p"], "p", None),
+                    ("0.814", g("ag_km_full", distribution="gamma"), "d", "Gamma data ("), ("0.737", g("ag_hc_full", distribution="gamma"), "d", None),
                     ("0.869", g("ag_km_full", distribution="normal"), "d", None), ("0.890", g("ag_hc_full", distribution="normal"), "d", None),
-                    ("0.871", g("ag0_km"), "d", None), ("0.826", g("ag0_hc"), "d", None),
-                    ("0.575", g("rr_km_full"), "d", None), ("0.579", g("rr_hc_full"), "d", None), ("2.7", g("ex_rvd_km"), "pct", "by about")):
+                    ("0.886", g("ag0_km"), "d", None), ("0.835", g("ag0_hc"), "d", None),
+                    ("0.576", g("rr_km_full"), "d", None), ("0.579", g("rr_hc_full"), "d", None), ("3.3", g("ex_rvd_km"), "pct", "by about")):
     c("Cover letter findings", x, v, k, at=at)
 for w in ("S3.2", "S5 Discussion"):
     c(f"{w} collapse cells 'a sixth of the design'", "1/6", (COL[("full", "km")]["evals"] + COL[("full", "hc")]["evals"]) / 2, "approx:0.1667", words="a sixth of the")
 # Supplementary prose
-c("Supp S2 exact agreement sigma=0.1/10 (k-means)", "68.4", CT["km"][0.1][1] / 100, "pct"); c("Supp S2", "98.2", CT["km"][10.0][1] / 100, "pct")
-c("Supp S2 exact agreement sigma=0.1/10 (Ward)", "64.6", CT["hc"][0.1][1] / 100, "pct"); c("Supp S2", "97.5", CT["hc"][10.0][1] / 100, "pct")
-c("Supp S2 lower estimate sigma=0.1 (k-means)", "15.2", CT["km"][0.1][2] / 100, "pct"); c("Supp S2 higher estimate", "16.4", CT["km"][0.1][3] / 100, "pct")
-c("Supp S2 cell khatR>=5, khatS=2", "8.4", CT["km"][0.1][0].loc[5, 2] / 100, "pct")
-for sp, xk, xh in ((0.1, "75.1", "67.6"), (2.0, "79.7", "75.9")):
+c("Supp S2 exact agreement sigma=0.1/10 (k-means)", "69.0", CT["km"][0.1][1] / 100, "pct"); c("Supp S2", "98.0", CT["km"][10.0][1] / 100, "pct")
+c("Supp S2 exact agreement sigma=0.1/10 (Ward)", "66.2", CT["hc"][0.1][1] / 100, "pct"); c("Supp S2", "97.4", CT["hc"][10.0][1] / 100, "pct")
+c("Supp S2 lower estimate sigma=0.1 (k-means)", "14.3", CT["km"][0.1][2] / 100, "pct"); c("Supp S2 higher estimate", "16.8", CT["km"][0.1][3] / 100, "pct")
+c("Supp S2 cell khatR>=5, khatS=2", "7.4", CT["km"][0.1][0].loc[5, 2] / 100, "pct")
+for sp, xk, xh in ((0.1, "75.2", "68.4"), (2.0, "80.6", "76.2")):
     c(f"Supp Table S1 caption capped AG sigma={sp:g}", xk, g("ag_km_capped", sep=sp), "pct"); c(f"Supp Table S1 caption capped AG sigma={sp:g} (Ward)", xh, g("ag_hc_capped", sep=sp), "pct")
 c("Supp Table S1 caption: capped vs fixed at sigma>=6 (pp)", "0.1", 100 * max(abs(g(f"ag_{a}_capped", sep=sp) - g(f"ag_{a}_full", sep=sp)) for a in ("km", "hc") for sp in (6.0, 10.0)), "le:0.1", at="differ by at most")
 c("Supp Table S1 caption n per level", "180,000", CT["km"][0.1][4], "int")
-c("Supp S3 capped Gamma AG", "0.833", g("ag_km_capped", distribution="gamma")); c("Supp S3 capped Gamma AG", "0.749", g("ag_hc_capped", distribution="gamma"))
+c("Supp S3 capped Gamma AG", "0.833", g("ag_km_capped", distribution="gamma")); c("Supp S3 capped Gamma AG", "0.753", g("ag_hc_capped", distribution="gamma"))
 c("Supp S3 capped Normal AG", "0.896", g("ag_km_capped", distribution="normal")); c("Supp S3 capped Normal AG", "0.898", g("ag_hc_capped", distribution="normal"))
-c("Supp S3 capped AG0", "0.891", g("fl_ag0_capped_km")); c("Supp S3 capped AG0", "0.841", g("fl_ag0_capped_hc"))
-c("Supp S3 capped difference in excess", "-0.009", g("exc_km") - g("exc_hc")); c("Supp S3 capped excess p", "0.204", T["exc"]["p"], "p")
-c("Supp S3 'indistinguishable' = Table S2 capped RR p", "0.380", T["RRc"]["p"], "p", words="remain indistinguishable")
-c("Supp S8 m=100 vs m=1000 max |diff|", "0.0052", M100, "ub")
+c("Supp S3 capped AG0", "0.903", g("fl_ag0_capped_km")); c("Supp S3 capped AG0", "0.844", g("fl_ag0_capped_hc"))
+c("Supp S3 capped difference in excess", "-0.020", g("exc_km") - g("exc_hc")); c("Supp S3 capped excess p", "0.006", T["exc"]["p"], "p")
+c("Supp S3 'indistinguishable' = Table S2 capped RR p", "0.440", T["RRc"]["p"], "p", words="remain indistinguishable")
+c("Supp S8 m=100 vs m=1000 max |diff|", "0.0046", M100, "ub")
 c("Supp S8 thread benchmark workers", "18", BENCH["workers"], "int", at="reference machine,")
-c("Supp S8 thread benchmark pinned (s)", "5.9", BENCH["pinned_s"], "d1", at="complete in")
-c("Supp S8 thread benchmark unpinned (s)", "52.3", BENCH["unpinned_s"], "d1", at="pinned and")
-c("Supp S8 thread benchmark ratio", "8.8", BENCH["ratio"], "d1", at="a factor of")
-c("Supp Fig S2 units", "72", SCAL["units"], "int", at="reference")
-c("Supp Fig S2 speed-up 8 workers", "6.9", SP[8], "d1"); c("Supp Fig S2 efficiency 8", "87", SP[8] / 8, "pct0")
-c("Supp Fig S2 efficiency 18", "56", SP[18] / 18, "pct0", at="efficiency falls to"); c("Supp Fig S2 efficiency 18 (again)", "56", SP[18] / 18, "pct0", at="At")
-c("Supp Fig S2 efficiency 24", "45", SP[24] / 24, "pct0")
-c("Supp S8 speed-up 18", "10.0", SP[18], "d1"); c("Supp S8 speed-up 12", "8.8", SP[12], "d1", at="while $12$ would give")
+c("Supp S8 thread benchmark pinned (s)", "1.8", BENCH["pinned_s"], "d1", at="complete in")
+c("Supp S8 thread benchmark unpinned (s)", "50.4", BENCH["unpinned_s"], "d1", at="pinned and")
+c("Supp S8 thread benchmark ratio", "28.4", BENCH["ratio"], "d1", at="a factor of")
+c("Supp Fig S2 units", "720", SCAL["units"], "int", at="reference")
+c("Supp Fig S2 speed-up 8 workers", "7.1", SP[8], "d1"); c("Supp Fig S2 efficiency 8", "88", SP[8] / 8, "pct0")
+c("Supp Fig S2 efficiency 18", "35", SP[18] / 18, "pct0", at="falls to $6.4\\times$ (")
+c("Supp Fig S2 efficiency 24", "22", SP[24] / 24, "pct0")
+c("Supp S8 speed-up 18", "6.4", SP[18], "d1", at="efficiency) and falls to"); c("Supp S8 speed-up 12", "9.1", SP[12], "d1", at="physical cores (")
 
 
 def decimals(s):
@@ -659,7 +662,7 @@ lines = ["# VERIFICATION: independent number check of manuscript v5", "",
          "Generated by `manuscript/joc_prep/verify_numbers.py`. Every value is recomputed from the stored",
          "per-row files (`results/khat_fidelity_full.parquet`, `results/bootstrap_null.parquet`,",
          "`results/relative_metrics.parquet`, `results/khat_fidelity_full_m100.parquet`) and the",
-         "summaries of two checks (`results/logs/v5check_seed_test.json`; `results/scaling_timings.json`,",
+         "summaries of two checks (`results/logs/v5check_seed_test.json` and its rows; `results/scaling_timings.json`,",
          "`results/logs/v5check_scaling.json`, `results/logs/v5check_thread_bench.json`).",
          "The script does not read `fullrange_summary.json`,",
          "`bootstrap_summary.json` or `v5_extra_numbers.json` and does not import `analyze/09_tables.py`,",
@@ -679,7 +682,7 @@ lines = ["# VERIFICATION: independent number check of manuscript v5", "",
          f"- Rounding ties (not errors): {len(ties)} cell(s) of Table S1 lie exactly half-way between two printed values" + (": " + "; ".join(f"row {i}, col {j}: printed {u}, exact {w:.4f}" for i, j, u, w in ties) if ties else "") + ". Left unchanged.",
          "- Not checked: the wall-clock figures and worker counts of Supplementary Table S9, its caption and",
          "  Section S8 (compare them with the stage logs `results/logs/02.log`, `04.log`, `05-boot.log`,",
-         "  `05-relative.log`, `06.log`), the 2.0 h of the Figure S2 caption, and the 21 GB.",
+         "  `05-relative.log`, `06.log`), and the 21 GB.",
          "  Design constants (144 scenarios, 720,000 evaluations, 60,000 pairs per point, 36/48/72 scenarios",
          "  per stratum, B = 30) were checked against the parquet row counts only.", "",
          "## Tables", "", "| Table | cells checked | mismatches |", "|---|---|---|"]
