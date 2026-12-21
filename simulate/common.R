@@ -93,6 +93,12 @@ new_queue <- function(output_dir, ...) {
   if (!dir.exists(output_dir) && !dir.create(output_dir, recursive = TRUE)) {
     stop("cannot create ", output_dir)
   }
+  # A killed earlier run can leave partial files; no worker of this run has started yet.
+  stale <- list.files(output_dir, pattern = "\\.tmp[0-9]+$", full.names = TRUE)
+  if (length(stale)) {
+    cat(sprintf("[INFO] removing %d stale temporary files\n", length(stale)))
+    stopifnot(all(file.remove(stale)))
+  }
   queue <- tempfile("tasks-")
   stopifnot(dir.create(queue), dir.create(file.path(queue, "todo")),
             dir.create(file.path(queue, "doing")))
