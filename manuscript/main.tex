@@ -76,7 +76,7 @@
 \author[1]{Oriol Farr\'es Vilar}
 \author[2]{Jordi Cort\'es}
 \author[3]{Xinnuo Chen}
-\author[4]{Victoria L\'opez}
+\author*[4]{Victoria L\'opez}\email{victoria.lopez@cunef.edu}
 \author[2]{Daniel Fern\'andez}
 
 \affil[1]{AI Research Department, XC Gradient, Barcelona, Spain}
@@ -804,7 +804,7 @@ under both references.
 $k \ge 3$ in which every original dataset gives $\hat{k}_R = 2$ (22 of 96 for
 $k$-means, 27 of 96 for Ward). They contain $15.3\%$ and $18.8\%$ of all
 evaluations, and agreement is $0.955$ and $0.919$ inside them against $0.800$
-and $0.764$ outside (Supplementary Section~S6).
+and $0.764$ in the other scenarios with $k \ge 3$ (Supplementary Section~S6).
 \end{minipage}
 \end{table}
 
@@ -1130,7 +1130,7 @@ from resamples $0.495$ and $0.480$: the synthetic data recover the diagnostic
 groups slightly less well than a resample. As the clinical classes were defined
 mainly from the glucose tolerance test, this comparison is partly circular.
 
-The larger magnitudes come from the extra resampling of proper synthesis. With non-proper synthesis and the same order of variables, no metric is worse than its bootstrap floor beyond Monte Carlo error (for $k$-means, MCD $0.232$ against $0.229$ and ARI $0.919$ against $0.922$), although each tree has at most $14$ leaves. For Ward the dispersion metrics are even below the floor, and agreement on the number of groups rises above the bootstrap null for both methods (Supplementary Section~S13). This depends on the order of the variables: when glucose area is synthesised last, the MCD excess without extra resampling is $0.054$ to $0.093$.
+The larger magnitudes come from the extra resampling of proper synthesis. With non-proper synthesis and the same order of variables, no metric is worse than its bootstrap floor beyond Monte Carlo error (for $k$-means, MCD $0.232$ against $0.229$ and ARI $0.919$ against $0.922$), although its two feature trees have only $8$ and $7$ leaves. For Ward the dispersion metrics are even below the floor, and agreement on the number of groups rises above the bootstrap null for both methods (Supplementary Section~S13). This depends on the order of the variables: when glucose area is synthesised last, the MCD excess without extra resampling is $0.054$ to $0.093$.
 
 As in the simulation, the count of groups is limited mainly by how stable
 $\hat k$ is on the original data, while synthesis adds a measurable distortion of
@@ -1396,7 +1396,9 @@ groups and separation, the contingency table of original versus synthetic
 estimates, the sensitivity analysis for the candidate range of $\hat{k}$, the
 bootstrap null and the independent-pairs baseline by stratum, the geometric
 floor and scale-free metrics by stratum, the collapse cells, the clustering
-objectives, and the computational cost of the study.
+objectives, the computational cost, group balance, partition agreement, the
+case-study synthesis order, a replication with $n = 50$, and the split of the
+excess between the trees and the extra resampling.
 
 \section*{Declarations}
 
