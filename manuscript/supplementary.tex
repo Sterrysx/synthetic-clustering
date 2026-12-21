@@ -94,13 +94,13 @@ planted structure; it still contains the ordinary resampling instability of
 $\hat{k}$, which Section~\ref{sec:null} quantifies.
 
 The pattern confirms the expectation that at high separation the mass
-concentrates on the diagonal: exact agreement rises from $68.4\%$ at
-$\sigma = 0.1$ to $98.2\%$ at $\sigma = 10$ for $k$-means (Ward: $64.6\%$ to
-$97.5\%$). In the overlapping regime the off-diagonal mass is not symmetric.
+concentrates on the diagonal: exact agreement rises from $69.0\%$ at
+$\sigma = 0.1$ to $98.0\%$ at $\sigma = 10$ for $k$-means (Ward: $66.2\%$ to
+$97.4\%$). In the overlapping regime the off-diagonal mass is not symmetric.
 At $\sigma = 0.1$ the synthetic data yield a \emph{lower} estimate than the
-original in $15.2\%$ of $k$-means comparisons and a higher one in $16.4\%$; the largest
+original in $14.3\%$ of $k$-means comparisons and a higher one in $16.8\%$; the largest
 single off-diagonal cell is the original data supporting $\hat{k} \ge 5$ while
-the synthetic data support $\hat{k} = 2$ ($8.4\%$). That is, when the original
+the synthetic data support $\hat{k} = 2$ ($7.4\%$). That is, when the original
 data contain weak, diffuse structure that the silhouette criterion resolves
 into many small groups, CART synthesis tends to smooth it away into a single
 coarse split. The tendency disappears once the groups are genuinely separated.
@@ -110,7 +110,7 @@ display, but the agreement column is computed on unpooled values. Both data
 sources are searched over the fixed range $\hat{k} \in \{2,\dots,8\}$ used in
 the main article. Under the capped range $\{2,\dots,\min(k+3,8)\}$ of
 Section~\ref{sec:range}, agreement is higher in the overlapping regime
-($75.1\%$ and $67.6\%$ at $\sigma = 0.1$, $79.7\%$ and $75.9\%$ at
+($75.2\%$ and $68.4\%$ at $\sigma = 0.1$, $80.6\%$ and $76.2\%$ at
 $\sigma = 2$, for $k$-means and Ward respectively) and essentially unchanged at
 $\sigma \ge 6$, where the two conventions differ by at most $0.1$ percentage
 points.
@@ -140,9 +140,9 @@ criterion occasionally selects large values of $\hat{k}$, and leaves them
 essentially unchanged at $\sigma \ge 6$. The qualitative conclusions are
 unaffected: the two algorithms remain indistinguishable against the planted
 number of groups, $k$-means agrees more often with the original estimate, the
-advantage arises on Gamma data ($0.833$ versus $0.749$) and not on Normal data
-($0.896$ versus $0.898$), and it is matched by the bootstrap null ($0.891$
-versus $0.841$). Under the capped range the difference between the two
+advantage arises on Gamma data ($0.833$ versus $0.753$) and not on Normal data
+($0.896$ versus $0.898$), and it is matched by the bootstrap null ($0.903$
+versus $0.844$). Under the capped range the difference between the two
 algorithms in the excess over the null is not significant ($-0.009$,
 $p = 0.204$). All Wilcoxon statistics in this material and in the main
 article treat scenarios with exactly equal means as ties (differences are
@@ -524,11 +524,11 @@ original and synthetic records is needed \citep{dudoit2002,tibshirani2005}.
 $\mathrm{ARI}_0$ replaces the synthetic dataset by the $B = 30$ bootstrap
 resamples of the bootstrap null of the main article (same seeds). The self-transfer ARI is the ARI between the original partition and the transfer of that partition onto itself: it averages $1.000$ for $k$-means, whose partition is a nearest-centroid one, and $0.798$ for Ward. It is a reference, not an upper bound.
 
-Over the 144 scenarios (Table~\ref{tabS:ari}), ARI is $0.826$ for $k$-means and
-$0.663$ for Ward, below the bootstrap null ($0.862$ and $0.674$) by $0.036$ and
-$0.011$ (Wilcoxon signed-rank test over the scenario means, $p = 8.1\times 10^{-25}$ and
-$p = 1.5\times 10^{-19}$). The excess of $k$-means is larger than that of Ward
-($p = 4.6\times 10^{-18}$), on Normal and on Gamma data, and is concentrated at
+Over the 144 scenarios (Table~\ref{tabS:ari}), ARI is $0.827$ for $k$-means and
+$0.664$ for Ward, below the bootstrap null ($0.861$ and $0.673$) by $0.034$ and
+$0.009$ (Wilcoxon signed-rank test over the scenario means, $p = 1.5\times 10^{-24}$ and
+$p = 5.5\times 10^{-14}$). The excess of $k$-means is larger than that of Ward
+($p = 4.1\times 10^{-16}$), on Normal and on Gamma data, and is concentrated at
 $\sigma \le 2$. The levels of the two methods are not directly comparable,
 because the self-transfer ARI of Ward is only $0.798$. Relative to each method's bootstrap null, synthesis lowers the transferred ARI more for $k$-means than for Ward, as it lowers count agreement more in the main article. Code:
 \texttt{analyze/06\_ari.py}.
@@ -590,9 +590,9 @@ Every conclusion of the main article that this replication covers is unchanged, 
 larger loss of $k$-means beyond its bootstrap null, which the main article
 reports as modest evidence ($p = 0.040$), has $p = 1.2 \times 10^{-5}$, and
 again comes from the Gamma scenarios. The $\Delta G$ excess, similar for the two methods at $n = 5$, is slightly larger for $k$-means at $n = 50$ ($0.0088$
-versus $0.0072$, $p = 0.002$); the difference is small next to the excess
+versus $0.0069$, $p = 0.0006$); the difference is small next to the excess
 itself, so the two methods are nearly equal in this respect. On Normal data
-agreement still does not differ between the methods ($p = 0.121$). Code:
+agreement still does not differ between the methods ($p = 0.079$). Code:
 \texttt{analyze/09\_tables.py}.
 
 \begin{table}[ht]
