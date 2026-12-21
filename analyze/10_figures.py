@@ -372,8 +372,7 @@ def fig_scaling_supp():
         ax.set_xlabel("Worker processes $P$")
         panel_letter(ax, "ab"[pi])
         despine(ax)
-    axes[0].text(12.6, 1.2, "12 physical cores", rotation=90, color=RED, fontsize=FS_SMALL,
-                 va="bottom", ha="left")
+    axes[0].text(12.6, 24, "12 physical\ncores", color=RED, fontsize=FS_SMALL, va="top", ha="left")
     fig.tight_layout(w_pad=1.0)
     save(fig, "figS_scaling")
 
