@@ -20,20 +20,21 @@ def test_gamma_uses_population_moments():
     assert "gd <- (gd - shape_p / rate_p) / (sqrt(shape_p) / rate_p)" in worker
 
 
-def test_n50_recipe_uses_separate_seed_ranges():
-    recipe = (REPO / "docs/RERUN_n50_m100.md").read_text()
-    update = re.search(r"update\(n=50, m=100, random_seed_base=(\d+), bootstrap_seed=(\d+)\)", recipe)
-    assert update
-    base, bootstrap = map(int, update.groups())
+def test_rerun_recipes_use_separate_seed_ranges():
+    """The m = 100 and n = 50 recipes draw seeds disjoint from the main run and each other."""
+    n50 = (REPO / "docs/RERUN_n50_m100.md").read_text()
+    update = re.search(r"update\(n=50, m=100, random_seed_base=(\d+), bootstrap_seed=(\d+)\)", n50)
+    m100 = re.search(r"update\(m=100, random_seed_base=(\d+)\)", (REPO / "docs/RERUN_m100.md").read_text())
+    assert update and m100
     main = json.loads(CONFIG.read_text())["simulation"]
-    assert bootstrap != main["bootstrap_seed"]
+    assert int(update.group(2)) != main["bootstrap_seed"]
     # g and r contribute only multiples of the replicate stride.
     stride = main["replicate_seed_stride"]
     assert main["scenario_seed_stride"] % stride == 0
-    fresh = {(base + d) % stride for d in range(1, 101)}
-    for offset in (0, main["nonproper_seed_offset"]):
-        start = main["random_seed_base"] + offset
-        assert fresh.isdisjoint((start + d) % stride for d in range(1, main["m"] + 1))
+    ranges = [{(main["random_seed_base"] + off + d) % stride for d in range(1, main["m"] + 1)}
+              for off in (0, main["nonproper_seed_offset"])]
+    ranges += [{(int(x.group(1)) + d) % stride for d in range(1, 101)} for x in (update, m100)]
+    assert sum(map(len, ranges)) == len(set().union(*ranges))
 
 
 def test_no_local_paths():

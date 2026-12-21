@@ -89,9 +89,9 @@ figures in `manuscript/tables/` and `manuscript/figures/`. Generate the
 five large analysis tables and case draws locally. Keep these inputs
 for the sensitivity analyses and scaling plot.
 
-- `results/khat_fidelity_full_m100.parquet`
+- `results/khat_fidelity_full_m100.parquet` (see `docs/RERUN_m100.md`)
 - `results/n50_m100/` (see `docs/RERUN_n50_m100.md`)
-- `results/scaling_timings.json`
+- `results/scaling_timings.json` (`make timing`)
 
 The historical report `results/bootstrap_results.md` and the figure
 `manuscript/figures/fig_scaling.pdf` and its PNG remain separate from
@@ -112,11 +112,11 @@ Use `make check-full BASE="$BASE"` with an independent complete reference
 tree. This runs `checks/compare.py` with exact values and figure bytes.
 `make seeds` checks independent seeds. `make diagnose` times one R task.
 
-Supplementary Table S9 includes a separate clustering workload estimated
-at 3.6–4.8 hours on 18 workers. It scales each dataset separately.
-Run `make timing` for the sample, `make timing-threads` for the thread
-benchmark or `make timing-full` for all draws. These times are excluded
-from the default run.
+Run `make timing` for the strong-scaling curve of Supplementary Figure S2
+(writes `results/scaling_timings.json`) and `make timing-threads` for the
+thread benchmark. Run them on an otherwise idle machine. These times are
+excluded from the default run. `docs/RERUN_m100.md` repeats the separate
+m = 100 run (`results/khat_fidelity_full_m100.parquet`).
 
 ## Nonproper synthesis
 

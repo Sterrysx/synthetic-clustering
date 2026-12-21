@@ -47,7 +47,7 @@ EARLIER := $(subst 05,05-boot 05-relative,$(wordlist 1,$(or $(FROM),0),$(NUMBERS
 .PHONY: all simulate analyze $(NUMBERS) 05-boot 05-relative manuscript help status watch
 .PHONY: setup original synthetic metrics figures check-same
 .PHONY: arm preflight boot-floor pilot ari-floor split case-table
-.PHONY: check check-full test verify convert-codec timing timing-full timing-threads diagnose seeds
+.PHONY: check check-full test verify convert-codec timing timing-threads diagnose seeds
 .PHONY: clean-results clean-data distclean
 
 help:
@@ -66,7 +66,7 @@ help:
 	make check            sample rows, outputs, originals and first draws (alias check-same)
 	make check-full BASE=DIR   compare the full study against a reference tree
 	make test | verify | convert-codec | diagnose | seeds
-	make timing | timing-threads | timing-full   optional benchmarks
+	make timing | timing-threads                 optional benchmarks
 	make clean-results | clean-data | distclean   require confirmation
 	HELP
 
@@ -226,9 +226,7 @@ verify:
 convert-codec:
 	$(PY) -m checks.convert_codec --codec "$$SYNTHCLUST_PARQUET_CODEC" $(ARGS)
 timing:
-	$(PY) -m checks.timing sample
-timing-full:
-	$(PY) -m checks.timing full
+	$(PY) -m checks.timing scaling
 timing-threads:
 	$(PY) -m checks.timing threads
 diagnose:
