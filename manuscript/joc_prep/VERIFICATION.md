@@ -18,9 +18,9 @@ the recomputed value rounded to the printed number of decimals (half-way ties ac
 
 ## Summary
 
-- Prose numbers (abstract, Sections 2-5, table notes, supplementary prose, cover letter): **389 checked, 0 mismatches**.
+- Prose numbers (abstract, Sections 2-5, table notes, supplementary prose, cover letter): **393 checked, 0 mismatches**.
 - Table cells (Tables 2-4 and S1-S7): **907 checked, 0 mismatches**.
-- Prose numbers tied to one line of the .tex files: **389 of 389**; not tied: **0**.
+- Prose numbers tied to one line of the .tex files: **393 of 393**; not tied: **0**.
 - Other places printing a checked value (possible repeats, listed below): **35**.
 - Rounding ties (not errors): 0 cell(s) of Table S1 lie exactly half-way between two printed values. Left unchanged.
 - Not checked: the wall-clock figures and worker counts of Supplementary Table S9, its caption and
@@ -28,6 +28,11 @@ the recomputed value rounded to the printed number of decimals (half-way ties ac
   `05-relative.log`, `06.log`), and the 21 GB.
   Design constants (144 scenarios, 720,000 evaluations, 60,000 pairs per point, 36/48/72 scenarios
   per stratum, B = 30) were checked against the parquet row counts only.
+  Also not checked here: Table 5 (case study) and Supplementary Tables S8 (complexity), S10 (ARI),
+  S11 (synthesis orders), S12 (n = 50), S13 (trees and extra resampling) and S14 (non-proper case
+  study), and the prose of the decomposition (except the shares in the abstract), the case study, the
+  transferred ARI and the n = 50 replication. The final code review (21 Dec 2026) checked these
+  separately against the results files and found no mismatch.
 
 ## Tables
 
@@ -55,10 +60,14 @@ the recomputed value rounded to the printed number of decimals (half-way ties ac
 | Abstract | 0.74 | abstract:11 | 0.7372 | OK |
 | Abstract | 0.87 | abstract:12 | 0.8686 | OK |
 | Abstract | 0.89 | abstract:12 | 0.8902 | OK |
-| Abstract floor share of observed MCD/MVD, min | 69 | abstract:13 | 68.71% | OK |
-| Abstract floor share of observed MCD/MVD, max | 88 | abstract:13 | 88.21% | OK |
-| Cover letter floor share of observed MCD/MVD, min | 69 | cover_letter:25 | 68.71% | OK |
-| Cover letter floor share of observed MCD/MVD, max | 88 | cover_letter:25 | 88.21% | OK |
+| Abstract floor share of centroid/dispersion distortion, min | 63 | abstract:13 | 63.24% | OK |
+| Abstract floor share of centroid/dispersion distortion, max | 88 | abstract:13 | 88.21% | OK |
+| Cover letter floor share of centroid/dispersion distortion, min | 63 | cover_letter:25 | 63.24% | OK |
+| Cover letter floor share of centroid/dispersion distortion, max | 88 | cover_letter:25 | 88.21% | OK |
+| Abstract tree share, min | 4 | abstract:13 | 3.85% | OK |
+| Abstract tree share, max | 15 | abstract:13 | 15.30% | OK |
+| Abstract extra-resampling share, min | 8 | abstract:13 | 7.95% | OK |
+| Abstract extra-resampling share, max | 21 | abstract:13 | 21.46% | OK |
 | S2 seeds pairs | 2,880 | main:452 | 2880 | OK |
 | S2 seeds khat unchanged | 95.4 | main:452 | 95.382% | OK |
 | S2 seeds AG | 0.8285 | main:453 | 0.828472 | OK |

@@ -19,6 +19,7 @@ for _var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 from scipy.optimize import linear_sum_assignment
 from sklearn.cluster import KMeans
 from sklearn.metrics import silhouette_score
@@ -93,11 +94,16 @@ def summarize(new_df):
 
     ag_old = (merged.khat_syn_km_full == merged.khat_real_km_full).mean()
     ag_new = (merged.khat_syn_km_full_indep == merged.khat_real_km_full).mean()
+    # paired t-test of AG over the 144 scenario means (the test the paper reports)
+    per = merged.assign(a=merged.khat_syn_km_full == merged.khat_real_km_full,
+                        b=merged.khat_syn_km_full_indep == merged.khat_real_km_full
+                        ).groupby(["p", "k", "rho", "sep", "distribution"])[["a", "b"]].mean()
     summary = dict(
         pairs=len(merged),
         khat_same=float((merged.khat_syn_km_full == merged.khat_syn_km_full_indep).mean()),
         AG_seed42=float(ag_old),
         AG_indep=float(ag_new),
+        AG_p_t=float(stats.ttest_rel(per.a, per.b).pvalue),
         MCD_seed42=float(merged.mcd_km.mean()),
         MCD_indep=float(merged.mcd_km_indep.mean()),
         MVD_seed42=float(merged.mvd_km.mean()),

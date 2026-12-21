@@ -5,7 +5,9 @@ Recomputes, from the stored per-row results only
     results/bootstrap_null.parquet       (720 datasets x B=30 x 2 algorithms)
     results/relative_metrics.parquet     (scale-free metrics, 720,000 pairs)
     results/khat_fidelity_full_m100.parquet
-and the summaries of two checks, results/logs/v5check_seed_test.json (make seeds) and
+    results/nonproper/relative_metrics.parquet (the three-way split in the abstract)
+    results/logs/v5check_seed_test_rows.parquet (make seeds; checked against its summary JSON)
+and the summaries of the timing checks,
 results/scaling_timings.json, results/logs/v5check_scaling.json and v5check_thread_bench.json (make timing), the proper-synthesis numbers reported in the abstract, Sections 2-5 and the tables of
 main.tex, and in the tables and table-related prose of supplementary.tex, and
 compares it with the value printed in the manuscript. It checks selected proper-synthesis
@@ -15,6 +17,8 @@ analyze/09_tables.py or read the summary JSON files, so it is
 independent of the code that wrote the tables.
 
 Run from anywhere:  python manuscript/joc_prep/verify_numbers.py [--lines OUT.json]
+The large parquet files are not in git: set SYNTHCLUST_RESULTS to the results directory of a
+complete run (default: results/ of this repository).
 Writes manuscript/joc_prep/VERIFICATION.md and prints a one-line summary. Each prose number
 is tied to one line of the .tex files (section heading plus an optional `at` hint); the
 report lists that line, any number it cannot tie to exactly one line, and other places that
@@ -192,7 +196,16 @@ SP = {int(w): TIM["1"] / v for w, v in TIM.items()}
 SCAL = json.loads((R / "logs" / "v5check_scaling.json").read_text())  # make timing
 BENCH = json.loads((R / "logs" / "v5check_thread_bench.json").read_text())
 assert TIM == SCAL["seconds"], "scaling_timings.json and logs/v5check_scaling.json disagree"
-SEED = json.loads((R / "logs" / "v5check_seed_test.json").read_text())  # make seeds
+SR0 = pd.read_parquet(R / "logs" / "v5check_seed_test_rows.parquet")  # make seeds: one row per pair
+SEED = dict(pairs=len(SR0), khat_same=(SR0.khat_syn_km_full == SR0.khat_syn_km_full_indep).mean(),
+            AG_seed42=(SR0.khat_syn_km_full == SR0.khat_real_km_full).mean(),
+            AG_indep=(SR0.khat_syn_km_full_indep == SR0.khat_real_km_full).mean(),
+            **{f"{m}_{t}": SR0[f"{c_}_km{x}"].mean() for m, c_ in (("MCD", "mcd"), ("MVD", "mvd"), ("dG", "dgini"))
+               for t, x in (("seed42", ""), ("indep", "_indep"))})
+_js = json.loads((R / "logs" / "v5check_seed_test.json").read_text())
+assert all(np.isclose(SEED[k_], _js[k_]) for k_ in _js if k_ != "AG_p_t"), "seed rows and their summary JSON disagree"
+NP = pd.read_parquet(R / "nonproper" / "relative_metrics.parquet")  # non-proper synthesis, same 720,000 pairs
+assert len(NP) == 720_000
 
 # ---------------------------------------------------------------- claims
 # (where, value shown in the manuscript, recomputed value, kind)
@@ -211,9 +224,13 @@ A = {"km": "k-means", "hc": "Ward"}
 c("Abstract", "0.84", g("ag_km_full")); c("Abstract", "0.81", g("ag_hc_full"), at="vs.")
 c("Abstract", "0.81", g("ag_km_full", distribution="gamma"), at="Gamma data ("); c("Abstract", "0.74", g("ag_hc_full", distribution="gamma"))
 c("Abstract", "0.87", g("ag_km_full", distribution="normal")); c("Abstract", "0.89", g("ag_hc_full", distribution="normal"))
-FLS = [g(f"fl_{m}_{a}") / g(f"o_{m}_{a}") for m in ("mcd", "mvd") for a in ("km", "hc")]
+# shares of the observed distortion (proper synthesis): floor, trees (non-proper minus floor), extra resampling
+SPL = {(m, a): (g(f"fl_{m}_{a}"), NP[f"{m}_{a}"].mean(), g(f"o_{m}_{a}")) for m in ("mcd", "mvd", "rvd", "mcd_sd") for a in ("km", "hc")}
+FLS = [f / o for f, n, o in SPL.values()]; TRS = [(n - f) / o for f, n, o in SPL.values()]; RSS = [(o - n) / o for f, n, o in SPL.values()]
 for w in ("Abstract", "Cover letter"):
-    c(f"{w} floor share of observed MCD/MVD, min", "69", min(FLS), "pct0"); c(f"{w} floor share of observed MCD/MVD, max", "88", max(FLS), "pct0")
+    c(f"{w} floor share of centroid/dispersion distortion, min", "63", min(FLS), "pct0"); c(f"{w} floor share of centroid/dispersion distortion, max", "88", max(FLS), "pct0")
+c("Abstract tree share, min", "4", min(TRS), "pct0", at="the trees"); c("Abstract tree share, max", "15", max(TRS), "pct0", at="the trees $4$--")
+c("Abstract extra-resampling share, min", "8", min(RSS), "pct0", at="proper synthesis"); c("Abstract extra-resampling share, max", "21", max(RSS), "pct0", at="proper synthesis $8$--")
 # 2 Synthetic data: k-means refits with independent seeds
 c("S2 seeds pairs", "2,880", SEED["pairs"], "int"); c("S2 seeds khat unchanged", "95.4", SEED["khat_same"], "pct")
 c("S2 seeds AG", "0.8285", SEED["AG_seed42"]); c("S2 seeds AG", "0.8247", SEED["AG_indep"], at="versus")
@@ -425,7 +442,7 @@ c("Supp S8 m=100 vs m=1000 max |diff|", "0.0046", M100, "ub")
 c("Supp S8 thread benchmark workers", "18", BENCH["workers"], "int", at="reference machine,")
 c("Supp S8 thread benchmark pinned (s)", "1.8", BENCH["pinned_s"], "d1", at="complete in")
 c("Supp S8 thread benchmark unpinned (s)", "50.4", BENCH["unpinned_s"], "d1", at="pinned and")
-c("Supp S8 thread benchmark ratio", "28.4", BENCH["ratio"], "d1", at="a factor of")
+c("Supp S8 thread benchmark ratio", "28.4", BENCH["unpinned_s"] / BENCH["pinned_s"], "d1", at="a factor of")
 c("Supp Fig S2 units", "720", SCAL["units"], "int", at="reference")
 c("Supp Fig S2 speed-up 8 workers", "7.1", SP[8], "d1"); c("Supp Fig S2 efficiency 8", "88", SP[8] / 8, "pct0")
 c("Supp Fig S2 efficiency 18", "35", SP[18] / 18, "pct0", at="falls to $6.4\\times$ (")
@@ -695,7 +712,12 @@ lines = ["# VERIFICATION: independent number check of manuscript v5", "",
          "  Section S8 (compare them with the stage logs `results/logs/02.log`, `04.log`, `05-boot.log`,",
          "  `05-relative.log`, `06.log`), and the 21 GB.",
          "  Design constants (144 scenarios, 720,000 evaluations, 60,000 pairs per point, 36/48/72 scenarios",
-         "  per stratum, B = 30) were checked against the parquet row counts only.", "",
+         "  per stratum, B = 30) were checked against the parquet row counts only.",
+         "  Also not checked here: Table 5 (case study) and Supplementary Tables S8 (complexity), S10 (ARI),",
+         "  S11 (synthesis orders), S12 (n = 50), S13 (trees and extra resampling) and S14 (non-proper case",
+         "  study), and the prose of the decomposition (except the shares in the abstract), the case study, the",
+         "  transferred ARI and the n = 50 replication. The final code review (21 Dec 2026) checked these",
+         "  separately against the results files and found no mismatch.", "",
          "## Tables", "", "| Table | cells checked | mismatches |", "|---|---|---|"]
 for k_, (n, bad) in TAB.items():
     lines.append(f"| {k_} | {n} | {len(bad)}{(' ' + str(bad)) if bad else ''} |")
