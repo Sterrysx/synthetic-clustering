@@ -181,7 +181,8 @@ To judge whether a given level of agreement is high, it helps to know how
 often a dataset that differs from the original only by resampling yields the
 same estimate. The main article uses a bootstrap null: each of the 720 original
 datasets is resampled $B = 30$ times with replacement, the scaler fitted on
-the original data is applied unchanged, the same silhouette scan is run, and
+the original data is applied unchanged, the same silhouette scan is run with
+the copies of each row left out of its own cluster's average distance, and
 $\mathrm{AG}_0$ is the share of resamples whose estimate equals $\hat{k}_R$.
 Section~\ref{secS:arms} compares the bootstrap with non-proper and proper synthesis to separate the effect of the trees from that of the extra resampling defined in the main article. Table~\ref{tabS:baseline} sets $\mathrm{AG}$ and
 $\mathrm{AG}_0$ beside a second, coarser reference retained from the earlier
@@ -217,12 +218,12 @@ the planted $k$ between the partition of the original data and the partition
 of a bootstrap resample, averaged over the $B = 30$ resamples) and the excess
 of the observed value over the floor. MCD, MVD and $\Delta G$ are defined in
 the main article; $\mathrm{MVD}/p$ divides MVD by the number of coordinates;
-$\mathrm{MCD}_{\mathrm{sd}} = \mathrm{MCD}/s_w$, where
-$s_w = \{\sum_i \lVert \bx_i - \bmu_{g_i} \rVert^2 / (Np)\}^{1/2}$ is the
-pooled within-planted-group standard deviation of the original dataset in the
-scaled coordinates; and
-$\mathrm{RVD} = k^{-1}\sum_j |v_j^S/v_j^R - 1|$ is the relative variance
-difference over the aligned clusters. The observed scale-free metrics are
+$\mathrm{MCD}_{\mathrm{sd}}$ and RVD are computed after dividing each scaled
+coordinate $j$ by $w_j$, the pooled within-planted-group standard deviation of
+that coordinate in the original dataset (the synthetic data use the same $w$):
+$\mathrm{MCD}_{\mathrm{sd}}$ is the mean centroid distance and
+$\mathrm{RVD} = k^{-1}\sum_j |v_j^S/v_j^R - 1|$ the relative variance
+difference over the aligned clusters, both in these coordinates. The observed scale-free metrics are
 computed for all 720{,}000 original--synthetic pairs, and the observed MCD, MVD
 and $\Delta G$ recomputed in the same pass coincide with the stored values.
 Two patterns stand out. The excess of RVD is larger at high than at low separation for both algorithms, whereas absolute MVD declines, so the decline of MVD is a decline
@@ -246,7 +247,7 @@ consistent ordering between the algorithms across strata.
 \begin{table}[!htbp]
 \centering
 \caption{Scale-free metrics by stratum: MVD per coordinate ($\mathrm{MVD}/p$),
-  centroid distance in within-component standard deviations
+  centroid distance in within-component standard deviations of each coordinate
   ($\mathrm{MCD}_{\mathrm{sd}}$) and relative variance difference (RVD).
   Columns and strata as in Table~\ref{tabS:floor}. Observed values use all
   720{,}000 original--synthetic pairs.}
@@ -354,7 +355,7 @@ Component & Cost per invocation & Invocations \\
 \midrule
 CART synthesis      & $O(p^{2} N \log N)$                      & $7.2 \times 10^{5}$ \\
 Lloyd iteration     & $O(IkNp)$ per restart ($\times 10$)       & $5.77 \times 10^{6}$ \\
-Ward linkage        & $O(N^{2} p)$ time, $O(N^{2})$ space      & $5.77 \times 10^{6}$ \\
+Ward linkage        & $O(N^{2} p)$ time, $O(N^{2})$ space      & $1.44 \times 10^{6}$ \\
 Silhouette          & $O(N^{2} p)$                             & $1.15 \times 10^{7}$ \\
 Hungarian alignment & $O(k^{3})$                               & $1.44 \times 10^{6}$ \\
 \bottomrule
@@ -368,10 +369,11 @@ doubling $m$ or the number of scenarios only doubles it. The $O(N^{2})$ working
 set of the linkage is also what caps $N$ in practice, since each worker holds
 its own distance structure; at $N = 1000$ this is roughly $8$~MB per worker and
 irrelevant, at $N = 10^{4}$ it is $800$~MB and binding. Second, model selection
-dominates the fit count: estimating $\hat{k}$ costs $K$ fits and $K$ silhouette
-evaluations per algorithm per dataset, so the fidelity stage performs
-$720 \times A(K{+}1) + 720{,}000 \times A(K{+}1) = 1.15 \times 10^{7}$
-clustering fits rather than the $1.44 \times 10^{6}$ that fitting at a single
+dominates the fit count: estimating $\hat{k}$ costs $K$ silhouette
+evaluations per algorithm per dataset and $K$ fits for $k$-means, but only one
+tree for Ward, which is cut at each candidate $k$. With the fit at the planted $k$,
+the fidelity stage performs $720{,}720 \times 10 \approx 7.2 \times 10^{6}$
+clustering fits ($K + 1 = 8$ for $k$-means and $2$ for Ward per dataset) rather than the $1.44 \times 10^{6}$ that fitting at a single
 known $k$ would require. Where a cheaper formulation exists we did not pursue
 it: Ward admits an $O(N^{2})$ nearest-neighbour-chain implementation
 \citep{murtagh2017,mullner2011} and $k$-means can be seeded to bound its

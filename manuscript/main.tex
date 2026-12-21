@@ -331,10 +331,10 @@ condition with no recoverable group structure, in which agreement reflects only
 how consistently the estimator behaves on unstructured data. In
 the \emph{Normal} family, components are multivariate Gaussian with mean
 $\bmu_j$ and covariance $\bR$. In the \emph{Gamma} family, independent Gamma
-variates (shape $=1.5$, rate $=5$) are standardised to zero mean and unit
-variance within each component, correlated using the Cholesky factor of $\bR$
+variates (shape $=1.5$, rate $=5$) are standardised with the population mean
+and standard deviation of that Gamma distribution, $(x - 0.3)/(\sqrt{1.5}/5)$, correlated using the Cholesky factor of $\bR$
 \citep[chap.~4]{johnson1987}, and shifted to the component centroid. The two
-families thus share their first two moments within components and differ only
+families thus share their first two population moments within components and differ only
 in shape: before correlation is induced, each Gamma margin has skewness
 $2/\sqrt{1.5} \approx 1.63$, producing right-skewed groups that stress the
 axis-aligned nature of CART.
@@ -430,14 +430,12 @@ influence the synthesis of the features; it is never used by the clustering
 algorithms.
 
 \paragraph{Software and seeds.}\label{sec:software} Original data were generated and synthesised
-under \textsf{R} 4.3 \citep{rcore2024} with \texttt{synthpop} 1.9.2
-\citep{nowok2016}, \texttt{mvtnorm} 1.4.2 and \texttt{arrow} 25.0.0, and the synthetic draws
-were reproduced bit for bit with \texttt{rpart} 4.1.24 under \textsf{R} 4.3.3.
-Clustering and evaluation used Python 3.12 with \texttt{scikit-learn} 1.9.0
+under \textsf{R} 4.5.2 \citep{rcore2024} with \texttt{synthpop} 1.9.2
+\citep{nowok2016}, \texttt{rpart} 4.1.24, \texttt{mvtnorm} 1.4.2 and \texttt{arrow} 25.0.0.
+Clustering and evaluation used Python 3.13 with \texttt{scikit-learn} 1.9.0
 \citep{pedregosa2011}, \texttt{numpy} 2.5.1, \texttt{scipy} 1.18.0,
-\texttt{pandas} 3.0.5 and \texttt{pyarrow} 25.0.0. The non-proper
-synthesis was run under \textsf{R} 4.5.2 and Python 3.13 with the same
-package versions. The simulation uses a base seed of 16. The 144 scenarios are shuffled after \texttt{set.seed(16)},
+\texttt{pandas} 3.0.5, \texttt{pyarrow} 25.0.0 and \texttt{statsmodels} 0.15.0. The proper and the non-proper
+synthesis were run with the same versions. The simulation uses a base seed of 16. The 144 scenarios are shuffled after \texttt{set.seed(16)},
 one seed per scenario is then drawn after a second \texttt{set.seed(16)}, and
 the five replicates of a scenario are generated in turn from that seed. The
 synthetic draw $m$ of replicate $r$ uses the seed
@@ -568,11 +566,13 @@ scale-free versions. The relative variance difference
   \label{eq:rvd}
 \end{equation}
 is the average relative error of the within-cluster dispersion, and
-$\mathrm{MCD}_{\mathrm{sd}} = \mathrm{MCD}/s_w$ expresses the centroid
-displacement in units of the within-component standard deviation
-$s_w = \{\sum_{i} \lVert \bx_i - \bmu_{g_i} \rVert^2 / (Np)\}^{1/2}$ of the
-original dataset in the scaled coordinates, where $\bmu_{g_i}$ is the mean of
-the planted group of observation $i$. We also report $\mathrm{MVD}/p$, since
+$\mathrm{MCD}_{\mathrm{sd}}$ is the mean centroid distance in units of the
+within-component standard deviation. Both are computed after dividing each
+scaled coordinate $j$, of the original and of the synthetic data, by
+$w_j = \{\sum_{i} (x_{ij} - \mu_{g_i j})^2 / N\}^{1/2}$, the pooled
+within-planted-group standard deviation of that coordinate in the original
+dataset, where $\bmu_{g_i}$ is the mean of the planted group of observation $i$;
+the clusters are paired as for MCD. We also report $\mathrm{MVD}/p$, since
 $v_j$ is a sum over the $p$ coordinates.
 
 \paragraph{Partition agreement (ARI).} To measure whether the same
@@ -589,7 +589,10 @@ is close to $0$ for chance agreement. As a reference we also compute the self-tr
 
 A bootstrap resample of the original data is the idealised limit of non-proper synthesis: if every leaf contained a single observation (which requires distinct values), sequential CART would reproduce the rows of a bootstrap sample one by one, and the trees would impose no smoothing. We therefore call the difference between non-proper synthesis and the bootstrap the effect of the \emph{tree step}. Proper synthesis, the setting studied here, also draws a new bootstrap sample for every variable (Section~\ref{sec:cart}); we call the difference between proper and non-proper synthesis the effect of this \emph{extra resampling}. The two add up to the excess of proper synthesis over the bootstrap. The split is descriptive: the extra bootstrap samples also change the fitted trees, and that change is counted as extra resampling. For each of the 720 original datasets we draw $B = 30$
 bootstrap resamples of its $N$ rows, apply the scaler fitted on the original
-data unchanged, and run the same silhouette scan, giving estimates
+data unchanged, and run the same silhouette scan, except that the silhouette
+of an observation leaves out the other copies of the same row when it averages
+the distances within its own cluster (otherwise the zero distances between copies
+would make every resample look more clustered than the original), giving estimates
 $\hat{k}_{b}$, $b = 1,\dots,B$. The bootstrap agreement
 \begin{equation}
   \mathrm{AG}_0 = \frac{1}{B} \sum_{b=1}^{B}
@@ -893,7 +896,7 @@ lower geometric distortion of $k$-means on synthetic data is therefore
 inherited from its lower distortion under resampling, not produced by a smaller effect of synthesis.
 
 The scale-free metrics correct the reading of the separation trend. In units
-of the within-component standard deviation, the centroid displacement still
+of the within-component standard deviation of each coordinate, the centroid displacement still
 falls with separation ($k$-means $0.608$ to $0.198$; Ward $0.870$ to $0.215$),
 and synthesis moves the centroids by about $0.10$ ($k$-means) and $0.08$ (Ward)
 within-component standard deviations beyond resampling. Dispersion behaves
@@ -916,7 +919,7 @@ The excess has two sources (Supplementary Section~S13). The trees alone, measure
   data (dashed lines, open markers; $B = 30$). (a) Mean centroid distance and
   (b) mean variance difference, in the units of the scaler fit on the
   original data; (c) mean centroid distance in units of the within-component
-  standard deviation ($\mathrm{MCD}_{\mathrm{sd}}$); (d) relative variance
+  standard deviation of each coordinate ($\mathrm{MCD}_{\mathrm{sd}}$); (d) relative variance
   difference (RVD). Points are means of the 36 scenario-level means at each
   separation level; bands are $\pm 1.96$ standard errors across those
   scenarios and describe the spread over the design, not sampling
@@ -932,7 +935,7 @@ The excess has two sources (Supplementary Section~S13). The trees alone, measure
          difference (excess), averaged over the 144 scenario means, at the
          planted $k$. MCD, MVD and $\Delta G$ are in the units of the scaler
          fit on the original data; $\mathrm{MCD}_{\mathrm{sd}}$ is in
-         within-component standard deviations and RVD is a relative error.
+         within-component standard deviations of each coordinate and RVD is a relative error.
          Last column: Wilcoxon $p$ for the excess of $k$-means against the
          excess of Ward across the 144 scenarios. Values by separation,
          distribution family and dimensionality are in Supplementary
@@ -1082,8 +1085,8 @@ $m = 1000$ synthetic datasets were generated with the settings of the
 simulation: CART with proper synthesis and a minimum leaf size of ten, with the
 variables synthesised in the order in which they appear in the distributed data
 (glucose, insulin, SSPG) and the clinical class last. The bootstrap null used $B = 1000$ resamples of the original rows.
-Uncertainty is Monte Carlo uncertainty over draws only (\textsf{R} 4.5.3,
-\texttt{synthpop} 1.9.3, \texttt{rpart} 4.1.27, base seed $20260930$; the non-proper case study used \textsf{R} 4.5.2, \texttt{synthpop} 1.9.2, \texttt{rpart} 4.1.24 and base seed $20360930$; evaluation with the code of the simulation). In the synthetic data the block artefact of
+Uncertainty is Monte Carlo uncertainty over draws only (\textsf{R} 4.5.2,
+\texttt{synthpop} 1.9.2, \texttt{rpart} 4.1.24, base seed $20260930$, and $20360930$ for the non-proper case study; evaluation with the code of the simulation). In the synthetic data the block artefact of
 Figs.~\ref{fig:normal}--\ref{fig:gamma} appears as runs of repeated values and
 empty bands (Fig.~\ref{fig:diabetes}a--b).
 
@@ -1114,7 +1117,7 @@ present under resampling ($1 - \mathrm{AG}_0 = 0.308$ and $0.345$).
 
 The partition-level metrics use the clinical $k = 3$, the analogue of the
 planted $k$ in the simulation. Partition agreement is measured by the
-transferred ARI of Section~\ref{sec:metrics}; for Ward its self-transfer ARI on these data is $0.955$, which the bootstrap null includes.
+transferred ARI of Section~\ref{sec:metrics}; for Ward its self-transfer ARI on these data is $0.955$, which the bootstrap null includes. For RVD and $\mathrm{MCD}_{\mathrm{sd}}$, each scaled coordinate is divided by its pooled standard deviation within the three clinical classes, the analogue of the planted groups.
 
 Under proper synthesis, all metrics show the same qualitative pattern as the simulation, with mostly larger magnitudes (Table~\ref{tab:case}), and every geometric metric exceeds its bootstrap floor for both methods by more than four Monte Carlo standard errors.
 ARI is $0.856$ for $k$-means and $0.797$ for Ward, below its bootstrap null by
@@ -1406,9 +1409,12 @@ objectives, and the computational cost of the study.
   page (removed for anonymous review).}{The authors have no relevant financial or non-financial interests to disclose.}
 
 \noindent \textbf{Data availability:} The simulated data can be regenerated
-  exactly from the configuration file and seeds distributed with the code. The
+  from the configuration file and seeds distributed with the code; an exact copy
+  needs the same \textsf{R} and package versions and collation
+  (Section~\ref{sec:software}), because rounding differences of order
+  $10^{-15}$ in the original data change the CART synthetic draws. The
   diabetes data of the case study are distributed with the \textsf{R} package
-  \texttt{rrcov} \citep{todorov2009}.
+  \texttt{rrcov} \citep{todorov2009}, version 1.7.7.
 
 \noindent \textbf{Code availability:} The full pipeline, from data generation
   through to the figures and tables reported here, is available at
