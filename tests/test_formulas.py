@@ -323,8 +323,12 @@ def test_first_100_by_draw_number_and_stored_run(counts, tmp_path, monkeypatch):
     d.loc[1, "mcd_km"] = 1.
     diff = numbers._extra_m100_diff(d)
     key = "m100_vs_m1000_max_abs_diff_marginal_means"
-    assert diff[key] == pytest.approx(2 / 101 - 1 / 100)
-    assert diff[key + "_stored_run"] == pytest.approx(2 / 101)
+    assert diff["m100_rows"] == 100
+    assert diff[key + "_first100_draws"] == pytest.approx(2 / 101 - 1 / 100)
+    assert diff[key + "_separate_run"] == pytest.approx(2 / 101)
+    d.iloc[1:].assign(khat_real_km_full=99).to_parquet(tmp_path / "khat_fidelity_full_m100.parquet")
+    with pytest.raises(AssertionError, match="other originals"):
+        numbers._extra_m100_diff(d)
 
 
 def test_split_shares_and_negative_tree_mcse(counts):

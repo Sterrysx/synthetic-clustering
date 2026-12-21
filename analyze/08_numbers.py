@@ -505,8 +505,18 @@ def _extra_pairs(ds):
 
 
 def _extra_m100_diff(d):
-    """Compare draws 1–100 and the stored separate run against all marginal means."""
+    """Compare the separate m = 100 run, and draws 1-100 of the main run, with all marginal means.
+
+    PRE: d is the main run; khat_fidelity_full_m100.parquet holds 100 draws per original dataset,
+    synthesised from the same originals. POST: max |difference| of the overall and single-factor
+    means, under "_separate_run" (Supplement S8) and "_first100_draws".
+    """
     b = pd.read_parquet(require(RESULTS_DIR / "khat_fidelity_full_m100.parquet"))
+    counts = b.groupby(KEYS).syn_idx.nunique()
+    assert len(counts) == N_DATASETS and counts.eq(100).all() and len(b) == 100 * N_DATASETS
+    real = [c for c in d.columns if c.startswith(("khat_real_", "sil_real_"))]
+    pair = d.groupby(KEYS)[real].first().join(b.groupby(KEYS)[real].first(), rsuffix="_b")
+    assert all((pair[c] == pair[c + "_b"]).all() for c in real), "m = 100 run has other originals"
     for dd in (d, b):
         for rng in RANGES:
             for a in ALGOS:
@@ -518,8 +528,8 @@ def _extra_m100_diff(d):
     counts = first.groupby(KEYS).syn_idx.nunique()
     assert len(counts) == N_DATASETS and counts.eq(100).all() and len(first) == 100 * N_DATASETS
     key = "m100_vs_m1000_max_abs_diff_marginal_means"
-    out = {"m100_rows": len(first)}
-    for suffix, sample in (("", first), ("_stored_run", b)):
+    out = {"m100_rows": len(b)}
+    for suffix, sample in (("_separate_run", b), ("_first100_draws", first)):
         diffs = [(d[cols].mean() - sample[cols].mean()).abs().max()]
         for fac in FACTOR_ORDER:
             diff = d.groupby(fac)[cols].mean() - sample.groupby(fac)[cols].mean()

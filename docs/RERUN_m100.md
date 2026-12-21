@@ -53,4 +53,7 @@ cp results/khat_fidelity_full.parquet "$study/results/khat_fidelity_full_m100.pa
 ```
 
 Then, in the study, rerun `.venv/bin/python -m analyze.08_numbers extra`
-(proper arm) to refresh `results/v5_extra_numbers.json`.
+(proper arm) to refresh `results/v5_extra_numbers.json`. Supplement S8 prints
+`m100_vs_m1000_max_abs_diff_marginal_means_separate_run`, rounded up to four
+decimals. Last, run `manuscript/joc_prep/verify_numbers.py` and check that the
+"Supp S8" row reads OK.

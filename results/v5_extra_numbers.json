@@ -204,7 +204,7 @@
   }
  },
  "m100_rows": 72000,
- "m100_vs_m1000_max_abs_diff_marginal_means": 0.005238888888888904,
- "m100_vs_m1000_max_abs_diff_marginal_means_stored_run": 0.014820833333333283,
+ "m100_vs_m1000_max_abs_diff_marginal_means_separate_run": 0.004566666666666608,
+ "m100_vs_m1000_max_abs_diff_marginal_means_first100_draws": 0.005238888888888904,
  "n_pairs": 720000
 }
