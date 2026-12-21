@@ -18,10 +18,10 @@ the recomputed value rounded to the printed number of decimals (half-way ties ac
 
 ## Summary
 
-- Prose numbers (abstract, Sections 2-5, table notes, supplementary prose, cover letter): **373 checked, 0 mismatches**.
+- Prose numbers (abstract, Sections 2-5, table notes, supplementary prose, cover letter): **389 checked, 0 mismatches**.
 - Table cells (Tables 2-4 and S1-S7): **907 checked, 0 mismatches**.
-- Prose numbers tied to one line of the .tex files: **373 of 373**; not tied: **0**.
-- Other places printing a checked value (possible repeats, listed below): **41**.
+- Prose numbers tied to one line of the .tex files: **389 of 389**; not tied: **0**.
+- Other places printing a checked value (possible repeats, listed below): **35**.
 - Rounding ties (not errors): 0 cell(s) of Table S1 lie exactly half-way between two printed values. Left unchanged.
 - Not checked: the wall-clock figures and worker counts of Supplementary Table S9, its caption and
   Section S8 (compare them with the stage logs `results/logs/02.log`, `04.log`, `05-boot.log`,
@@ -218,7 +218,7 @@ the recomputed value rounded to the printed number of decimals (half-way ties ac
 | S3.4 RVD observed | 16.4 | main:905 | 16.366% | OK |
 | S3.4 RVD floor (points) | 5.7 | main:905 | 5.722% | OK |
 | S3.4 RVD floor (points) | 13.1 | main:905 | 13.130% | OK |
-| S3.4 RVD excess 'about 2.7 points' | 3.3 | main:906 | 3.326% | OK |
+| S3.4 RVD excess 'about 3.3 points' | 3.3 | main:906 | 3.326% | OK |
 | S3.4 RVD excess | 0.033 | main:907 | 0.03326 | OK |
 | S3.4 RVD excess | 0.032 | main:907 | 0.03237 | OK |
 | S3.4 RVD excess p | 0.765 | main:907 | 0.7648 | OK |
@@ -338,9 +338,19 @@ the recomputed value rounded to the printed number of decimals (half-way ties ac
 | S3.6 Gamma diff. in excess sigma=0.1 | -0.088 | main:1053 | -0.08793 | OK |
 | S3.6 Gamma diff. in excess sigma=2 | -0.048 | main:1053 | -0.04808 | OK |
 | S3.6 Normal excess p | 0.079 | main:1053 | 0.07892 | OK |
+| S3.6 Normal difference in excess | -0.014 | main:1053 | -0.01413 | OK |
+| S3.5 Gamma excess | -0.054 | main:999 | -0.05429 | OK |
+| S3.5 Gamma excess (Ward) | -0.022 | main:999 | -0.02209 | OK |
+| S5 Discussion Normal excess | 0.035 | main:1209 | 0.03549 | OK |
+| S5 Discussion Normal excess (Ward) | 0.021 | main:1209 | 0.02135 | OK |
 | S3.6 Gamma significant at every separation | 0.05 | main:1035 | 0.0385 | OK |
 | S5 Discussion Gamma at every separation | 0.05 | main:1196 | 0.0385 | OK |
-| Supp n50 main-design excess p | 0.002 | supplementary:583 | 0.001947 | OK |
+| Supp n50 main-design Ward Gamma AG sigma=2 | 0.601 | supplementary:584 | 0.60056 | OK |
+| Supp n50 main-design Normal excess p | 0.079 | supplementary:587 | 0.07892 | OK |
+| Supp n50 main-design Normal sigma=6 p | 0.116 | supplementary:587 | 0.1159 | OK |
+| Supp n50 main-design Delta G excess p | 0.322 | supplementary:587 | 0.3216 | OK |
+| Supp n50 main-design RVD excess p | 0.765 | supplementary:587 | 0.7648 | OK |
+| Supp n50 main-design excess p | 0.002 | supplementary:586 | 0.001947 | OK |
 | Cover letter main-design excess p | 0.002 | cover_letter:29 | 0.001947 | OK |
 | S3.6 silhouette max |diff| (Ward, sigma=0.1) | 0.0131 | main:1061 | 0.013135 | OK |
 | S3.6 silhouette max at Ward sigma=0.1 | 0.0131 | main:1061 | 0.013135 | OK |
@@ -410,7 +420,7 @@ the recomputed value rounded to the printed number of decimals (half-way ties ac
 | Supp S3 capped difference in excess | -0.020 | supplementary:146 | -0.02002 | OK |
 | Supp S3 capped excess p | 0.006 | supplementary:147 | 0.005683 | OK |
 | Supp S3 'indistinguishable' = Table S2 capped RR p | 0.440 | supplementary:141 | 0.4398 | OK |
-| Supp S8 m=100 vs m=1000 max |diff| | 0.0046 | supplementary:482 | 0.004567 | OK |
+| Supp S8 m=100 vs m=1000 max |diff| | 0.0046 | supplementary:485 | 0.004567 | OK |
 | Supp S8 thread benchmark workers | 18 | supplementary:405 | 18 | OK |
 | Supp S8 thread benchmark pinned (s) | 1.8 | supplementary:407 | 1.772 | OK |
 | Supp S8 thread benchmark unpinned (s) | 50.4 | supplementary:408 | 50.413 | OK |
@@ -420,6 +430,12 @@ the recomputed value rounded to the printed number of decimals (half-way ties ac
 | Supp Fig S2 efficiency 8 | 88 | supplementary:435 | 88.21% | OK |
 | Supp Fig S2 efficiency 18 | 35 | supplementary:438 | 35.48% | OK |
 | Supp Fig S2 efficiency 24 | 22 | supplementary:438 | 21.80% | OK |
+| Supp Fig S2 speed-up 12 | 9.1 | supplementary:436 | 9.101 | OK |
+| Supp Fig S2 efficiency 12 | 76 | supplementary:436 | 75.84% | OK |
+| Supp Fig S2 speed-up 18 | 6.4 | supplementary:437 | 6.386 | OK |
+| Supp Fig S2 speed-up 24 | 5.2 | supplementary:438 | 5.231 | OK |
+| Supp S8 efficiency 12 | 76 | supplementary:443 | 75.84% | OK |
+| Supp S8 speed-up 24 | 5.2 | supplementary:444 | 5.231 | OK |
 | Supp S8 speed-up 18 | 6.4 | supplementary:444 | 6.386 | OK |
 | Supp S8 speed-up 12 | 9.1 | supplementary:443 | 9.101 | OK |
 
@@ -441,7 +457,6 @@ check is tied to. Each is either a repeat of the number (add a check with `at`) 
 | S3.4 MVD/p excess p=2 (Ward) | 0.005 | main:912 |
 | S3.6 Gamma excess p | 0.009 | main:912 |
 | S3.4 floor/observed dgini | 0.030 | main:912 |
-| S3.3 excess overall | -0.022 | main:999 |
 | S3.6 Gamma diff. in excess sigma=2 | -0.048 | main:999 |
 | S2 seeds MCD/MVD/dG change | 0.001 | main:1055 |
 | S3.6 difference in excess | -0.023 | main:1108 |
@@ -455,19 +470,14 @@ check is tied to. Each is either a repeat of the number (add a check with `at`) 
 | S3.6 Normal null p | 0.629 | main:1141 |
 | S3.2 eta2 AG k (about) | 0.002 | main:1163 |
 | S3.4 RVD excess sigma=0.1 | 0.021 | main:1163 |
-| S3.4 RVD excess sigma=0.1 | 0.021 | main:1209 |
-| S3.6 RR p | 0.798 | supplementary:517 |
-| S3.6 Gamma excess p | 0.009 | supplementary:521 |
-| S3.6 RR p | 0.798 | supplementary:525 |
-| S3.5 AG Gamma sigma=2 (Ward) | 0.601 | supplementary:581 |
-| S3.6 difference in excess | -0.023 | supplementary:584 |
-| S2 seeds MCD/MVD/dG change | 0.001 | supplementary:584 |
-| Supp S3 capped excess p | 0.006 | supplementary:584 |
-| S3.4 floor/observed dgini | 0.022 | supplementary:584 |
-| S3.4 RVD excess | 0.033 | supplementary:584 |
-| S3.4 excess mcd | 0.079 | supplementary:584 |
-| S3.4 excess dgini p | 0.322 | supplementary:584 |
-| S3.4 RVD excess p | 0.765 | supplementary:584 |
-| S3.4 excess mcd | 0.079 | supplementary:587 |
-| S3.4 excess mcd | 0.054 | supplementary:606 |
-| S3.4 MVD/p p=2 (Ward) | 0.068 | supplementary:606 |
+| S3.6 RR p | 0.798 | supplementary:520 |
+| S3.6 Gamma excess p | 0.009 | supplementary:524 |
+| S3.6 RR p | 0.798 | supplementary:528 |
+| S3.6 difference in excess | -0.023 | supplementary:587 |
+| S2 seeds MCD/MVD/dG change | 0.001 | supplementary:587 |
+| Supp S3 capped excess p | 0.006 | supplementary:587 |
+| S3.4 floor/observed dgini | 0.022 | supplementary:587 |
+| S3.4 RVD excess | 0.033 | supplementary:587 |
+| S3.4 excess mcd | 0.079 | supplementary:590 |
+| S3.4 excess mcd | 0.054 | supplementary:609 |
+| S3.4 MVD/p p=2 (Ward) | 0.068 | supplementary:609 |
