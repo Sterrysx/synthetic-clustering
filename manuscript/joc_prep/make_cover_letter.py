@@ -9,9 +9,12 @@ J = pathlib.Path(__file__).resolve().parent; M = J.parent
 md = (J / "cover_letter.md").read_text()
 md = re.sub(r"<!--.*?-->", "", md, flags=re.S).strip()
 
+SUP = str.maketrans("⁻⁰¹²³⁴⁵⁶⁷⁸⁹", "-0123456789")  # Unicode superscripts -> math superscripts
+
 def inline(s):
     s = s.replace("\\", r"\textbackslash{}").replace("&", r"\&").replace("%", r"\%").replace("#", r"\#").replace("_", r"\_")
-    s = s.replace("×", r"$\times$").replace("⁻⁵", r"$^{-5}$").replace("⁻", r"$^{-}$")
+    s = s.replace("×", r"$\times$")
+    s = re.sub("[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+", lambda m: "$^{" + m.group().translate(SUP) + "}$", s)
     s = re.sub(r"\[\[(.*?)\]\]", lambda m: r"\textcolor{red}{[" + m.group(1) + "]}", s)
     s = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", s)
     s = re.sub(r"\*(.+?)\*", r"\\emph{\1}", s)
@@ -47,7 +50,7 @@ env.update(TEXINPUTS=f".:{M}//:/usr/share/texlive/texmf-dist/tex/latex//:/usr/sh
 for _ in range(2):
     subprocess.run(["timeout", "120", "pdftex", "-fmt=pdflatex", "-interaction=nonstopmode",
                     f"-cnf-line=pdftex.map={M}/texfmt/map/local.map", "cover_letter.tex"],
-                   cwd=M, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                   cwd=M, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
 pdf = M / "cover_letter.pdf"; assert pdf.exists()
 (J / "cover_letter.pdf").write_bytes(pdf.read_bytes())
 (M / "submission").mkdir(exist_ok=True); (M / "submission" / "cover_letter.pdf").write_bytes(pdf.read_bytes())
