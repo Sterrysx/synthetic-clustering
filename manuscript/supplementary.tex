@@ -378,7 +378,7 @@ known $k$ would require. The silhouette is also computed at the planted $k$, so 
 dataset needs $K + 1 = 8$ silhouette evaluations per algorithm ($1.15 \times 10^{7}$ in all). The implementations used are already the efficient ones:
 \texttt{scikit-learn} computes Ward's linkage with SciPy's $O(N^{2})$
 nearest-neighbour-chain algorithm \citep{murtagh2017,mullner2011} and seeds
-$k$-means with $k$-means++, which bounds its expected error \citep{arthur2007}.
+$k$-means with greedy $k$-means++, which tries several candidates for each new centre \citep{arthur2007}.
 
 One algorithmic choice does change the constant materially. The partition of
 each original dataset is computed once per replicate and reused across that
@@ -443,11 +443,11 @@ Figure~\ref{figS:scaling} shows the measured strong-scaling curve.
 Throughput peaks at the $12$ physical cores ($9.1\times$ speed-up, $76\%$
 efficiency) and falls to $6.4\times$ at $18$ workers and $5.2\times$ at $24$.
 The main production run used $20$ workers (Table~\ref{tabS:cost}), past the peak.
-The benchmark ran on a desktop workstation in ordinary use, and only the numerical
+The benchmark ran on a shared desktop workstation that was busy just before it started, and only the numerical
 libraries were pinned to one thread per worker, so part of the fall past $12$ workers
 may come from other contention.
 The point of measuring is that the default of one worker per hardware thread
-is not obviously right, and here it is not: on this machine, the pool should
+is not obviously right, and here it is not: on this machine and under these settings, the pool should
 not exceed the physical core count.
 
 \subsection{Measured cost}
