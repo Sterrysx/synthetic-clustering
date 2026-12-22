@@ -750,8 +750,8 @@ synthesis reproduces.
 The number of groups behaves very differently under the two references.
 Against the planted count, recovery is much higher for fewer groups: $0.799$
 for $k$-means at $k = 2$, against $0.479$ at $k = 3$ and $0.446$ at $k = 4$;
-in the overlapping regime the three- and four-group cases are almost never
-recovered (at most $0.12$), yet they exceed $0.90$ once $\sigma = 10$. Against
+in the overlapping regime the three- and four-group cases are rarely
+recovered (at most $0.14$), yet they reach about $0.90$ once $\sigma = 10$. Against
 the original data, this pattern largely disappears ($0.847$, $0.835$ and
 $0.848$). The difficulty of larger $k$ thus lies mainly in the clustering
 problem, which synthesis reproduces, rather than in synthesis itself. The
@@ -890,8 +890,8 @@ and the floor already places $k$-means below Ward (in 124, 134 and 129 of the
 almost every scenario (MCD 144 and 139 of 144 for $k$-means and Ward; MVD 144
 and 140; $\Delta G$ 144 and 125; $p < 10^{-18}$ for each), but the excess is
 not smaller for $k$-means: it is larger for MCD ($0.079$ versus $0.053$;
-Wilcoxon $p = 4.3 \times 10^{-6}$) and similar for MVD ($0.070$ versus $0.069$; $p = 0.963$) and nearly equal for
-$\Delta G$ ($0.008$ versus $0.007$; $p = 0.322$, but $p = 0.0006$ at $n = 50$). The
+Wilcoxon $p = 4.3 \times 10^{-6}$) and similar for MVD ($0.070$ versus $0.069$; $p = 0.963$) and slightly larger for
+$\Delta G$ ($0.009$ versus $0.007$; $p = 0.044$, and $p = 0.002$ at $n = 50$). The
 lower geometric distortion of $k$-means on synthetic data is therefore
 inherited from its lower distortion under resampling, not produced by a smaller effect of synthesis.
 

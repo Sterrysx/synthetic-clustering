@@ -455,7 +455,7 @@ not exceed the physical core count.
 \begin{table}[!htbp]
 \centering
 \caption{Wall-clock cost at $m = 1000$ on an AMD Ryzen~9 9900X (12~cores,
-         24~threads, $46$~GiB) with $20$ workers, from the stage logs.
+         24~threads, $46$~GiB) with $20$ workers, from the stage logs of an earlier full run of the same design. The final run shared the machine with other jobs and took longer ($6.3$~h in total).
          Synthesis writes $1.44 \times 10^{5}$ output files (one per scenario
          and draw, each holding that draw for all five replicates,
          $7.2 \times 10^{5}$ synthetic datasets in total). The second stage
@@ -584,7 +584,7 @@ quantities.
 The direction of every conclusion of the main article that this replication covers is unchanged. The headline values agree to within about $0.02$ and the values per separation to within about $0.06$ (largest for Ward on Gamma data at $\sigma = 2$, $0.592$ versus $0.536$). The non-proper comparison of Section~\ref{secS:arms} and the transferred ARI were not repeated. The
 larger loss of $k$-means beyond its bootstrap null, which the main article
 reports with $p = 0.008$, has $p = 3.9 \times 10^{-5}$, and
-now comes from both families (Gamma $-0.026$, $p = 0.001$; Normal $-0.015$, $p = 0.007$). Four comparisons that are not significant at $n = 5$ become significant at $n = 50$: that difference on Normal data ($p = 0.079$ at $n = 5$), agreement on Normal data at $\sigma = 6$ ($p = 0.116$ and $0.006$), and the $\Delta G$ and RVD excess ($p = 0.322$ and $0.0006$; $0.765$ and $0.022$). The $\Delta G$ excess is slightly larger for $k$-means at $n = 50$ ($0.0089$
+now comes from both families (Gamma $-0.026$, $p = 0.001$; Normal $-0.015$, $p = 0.007$). Two comparisons that are not significant at $n = 5$ become significant at $n = 50$: that difference on Normal data ($p = 0.163$ at $n = 5$) and the RVD excess ($p = 0.627$ and $0.024$). The $\Delta G$ excess is significant at both sizes ($p = 0.044$ and $0.002$). One goes the other way: agreement on Normal data at $\sigma = 6$ differs at $n = 5$ ($p = 0.028$) but not at $n = 50$ ($p = 0.070$). The $\Delta G$ excess is slightly larger for $k$-means at $n = 50$ ($0.0089$
 versus $0.0071$); the difference is small next to the excess
 itself, so the two methods are nearly equal in this respect. On Normal data
 agreement itself still does not differ between the methods ($p = 0.140$). Code:

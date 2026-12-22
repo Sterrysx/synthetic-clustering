@@ -18,10 +18,10 @@ the recomputed value rounded to the printed number of decimals (half-way ties ac
 
 ## Summary
 
-- Prose numbers (abstract, Sections 2-5, table notes, supplementary prose, cover letter): **486 checked, 12 mismatches**.
+- Prose numbers (abstract, Sections 2-5, table notes, supplementary prose, cover letter): **486 checked, 0 mismatches**.
 - Table cells (Tables 2-4 and S1-S7): **907 checked, 0 mismatches**.
-- Prose numbers tied to one line of the .tex files: **485 of 486**; not tied: **1** (S3.4 excess dgini p 0.322).
-- Other places printing a checked value (possible repeats, listed below): **15**.
+- Prose numbers tied to one line of the .tex files: **486 of 486**; not tied: **0**.
+- Other places printing a checked value (possible repeats, listed below): **14**.
 - Rounding ties (not errors): 0 cell(s) of Table S1 lie exactly half-way between two printed values. Left unchanged.
 - Not checked: the wall-clock figures and worker counts of Supplementary Table S9, its caption and
   Section S8 (compare them with the stage logs `results/logs/02.log`, `04.log`, `05-boot.log`,
@@ -94,8 +94,8 @@ the recomputed value rounded to the printed number of decimals (half-way ties ac
 | S3.2 RR k=2 (k-means) | 0.799 | main:751 | 0.79925 | OK |
 | S3.2 RR k=3 (k-means) | 0.479 | main:752 | 0.47865 | OK |
 | S3.2 RR k=4 (k-means) | 0.446 | main:752 | 0.44625 | OK |
-| S3.2 RR k>=3, sigma<=2, max | 0.12 | main:754 | 0.1325 | MISMATCH |
-| S3.2 RR k>=3, sigma=10, min (exceeds) | 0.90 | main:754 | 0.8977 | MISMATCH |
+| S3.2 RR k>=3, sigma<=2, max | 0.14 | main:754 | 0.1325 | OK |
+| S3.2 RR k>=3, sigma=10, min (about) | 0.90 | main:754 | 0.8977 | OK |
 | S3.2 AG k=2 (k-means) | 0.847 | main:755 | 0.84747 | OK |
 | S3.2 AG k=3 (k-means) | 0.835 | main:755 | 0.83526 | OK |
 | S3.2 AG k=4 (k-means) | 0.848 | main:756 | 0.84810 | OK |
@@ -214,9 +214,9 @@ the recomputed value rounded to the printed number of decimals (half-way ties ac
 | S3.4 excess mvd p | 0.963 | main:893 | 0.9634 | OK |
 | S3.4 excess mvd (tree split) | 0.070 | main:912 | 0.06997 | OK |
 | S3.4 excess mvd (tree split, Ward) | 0.069 | main:912 | 0.06945 | OK |
-| S3.4 excess dgini | 0.008 | main:894 | 0.00896 | MISMATCH |
+| S3.4 excess dgini | 0.009 | main:894 | 0.00896 | OK |
 | S3.4 excess dgini | 0.007 | main:894 | 0.00713 | OK |
-| S3.4 excess dgini p | 0.322 | AMBIGUOUS main:886,894 | 0.04357 | MISMATCH |
+| S3.4 excess dgini p | 0.044 | main:894 | 0.04357 | OK |
 | S3.4 MCDsd sigma=0.1 | 0.608 | main:900 | 0.60846 | OK |
 | S3.4 MCDsd sigma=10 | 0.197 | main:900 | 0.19671 | OK |
 | S3.4 MCDsd sigma=0.1 (Ward) | 0.866 | main:900 | 0.86625 | OK |
@@ -355,10 +355,10 @@ the recomputed value rounded to the printed number of decimals (half-way ties ac
 | S3.6 Gamma significant at every separation | 0.05 | main:1035 | 0.0186 | OK |
 | S5 Discussion Gamma at every separation | 0.05 | main:1196 | 0.0186 | OK |
 | Supp n50 main-design Ward Gamma AG sigma=2 | 0.592 | supplementary:584 | 0.59162 | OK |
-| Supp n50 main-design Normal excess p | 0.079 | supplementary:587 | 0.163 | MISMATCH |
-| Supp n50 main-design Normal sigma=6 p | 0.116 | supplementary:587 | 0.02806 | MISMATCH |
-| Supp n50 main-design Delta G excess p | 0.322 | supplementary:587 | 0.04357 | MISMATCH |
-| Supp n50 main-design RVD excess p | 0.765 | supplementary:587 | 0.6265 | MISMATCH |
+| Supp n50 main-design Normal excess p | 0.163 | supplementary:587 | 0.163 | OK |
+| Supp n50 main-design Normal sigma=6 p | 0.028 | supplementary:587 | 0.02806 | OK |
+| Supp n50 main-design Delta G excess p | 0.044 | supplementary:587 | 0.04357 | OK |
+| Supp n50 main-design RVD excess p | 0.627 | supplementary:587 | 0.6265 | OK |
 | Supp n50 main-design excess p | 0.008 | supplementary:586 | 0.008495 | OK |
 | Cover letter main-design excess p | 0.008 | cover_letter:29 | 0.008495 | OK |
 | S3.6 silhouette max |diff| (Ward, sigma=0.1) | 0.0137 | main:1061 | 0.013684 | OK |
@@ -511,16 +511,16 @@ the recomputed value rounded to the printed number of decimals (half-way ties ac
 | S3.6 n50 excess difference | -0.021 | main:1054 | -0.02067 | OK |
 | S3.6 n50 excess difference p | 3.9e-5 | main:1054 | 3.92e-05 | OK |
 | S3.6 n50 Normal excess difference p | 0.007 | main:1055 | 0.007154 | OK |
-| S3.4 n50 Delta G excess p | 0.0006 | main:894 | 0.001876 | MISMATCH |
+| S3.4 n50 Delta G excess p | 0.002 | main:894 | 0.001876 | OK |
 | S3.4 n50 RVD excess p | 0.024 | main:907 | 0.0241 | OK |
 | Supp n50 excess difference p | 3.9e-5 | supplementary:586 | 3.92e-05 | OK |
 | Supp n50 Gamma excess difference | -0.026 | supplementary:587 | -0.02642 | OK |
 | Supp n50 Gamma excess difference p | 0.001 | supplementary:587 | 0.001444 | OK |
 | Supp n50 Normal excess difference | -0.015 | supplementary:587 | -0.01492 | OK |
 | Supp n50 Normal excess difference p | 0.007 | supplementary:587 | 0.007154 | OK |
-| Supp n50 Normal sigma=6 AG p | 0.006 | supplementary:587 | 0.07033 | MISMATCH |
-| Supp n50 Delta G excess p | 0.0006 | supplementary:587 | 0.001876 | MISMATCH |
-| Supp n50 RVD excess p | 0.022 | supplementary:587 | 0.0241 | MISMATCH |
+| Supp n50 Normal sigma=6 AG p | 0.070 | supplementary:587 | 0.07033 | OK |
+| Supp n50 Delta G excess p | 0.002 | supplementary:587 | 0.001876 | OK |
+| Supp n50 RVD excess p | 0.024 | supplementary:587 | 0.0241 | OK |
 | Supp n50 Delta G excess k-means | 0.0089 | supplementary:587 | 0.008862 | OK |
 | Supp n50 Delta G excess Ward | 0.0071 | supplementary:588 | 0.007088 | OK |
 | Supp n50 Normal AG p | 0.140 | supplementary:590 | 0.1403 | OK |
@@ -549,12 +549,11 @@ check is tied to. Each is either a repeat of the number (add a check with `at`) 
 | Checked as | Printed | Also at |
 |---|---|---|
 | S3.5 Ward AG0 Gamma sigma=2 | 0.629 | cover_letter:26 |
-| S3.2 orig. recovery sigma=0.1 | 0.322 | main:894 |
 | S3.4 RVD excess sigma=0.1 | 0.021 | main:1109 |
 | S3.6 Gamma diff. in excess sigma=2 | -0.042 | main:1112 |
 | S3.2 eta2 RR k | 0.308 | main:1116 |
 | S3.4 MVD/p p=10 | 0.040 | main:1124 |
-| S3.4 MVD/p excess p=2 | 0.009 | main:1125 |
+| S3.4 excess dgini | 0.009 | main:1125 |
 | S3.4 RVD excess | 0.034 | main:1125 |
 | Supp n50 Ward Gamma sigma=2 AG | 0.536 | main:1127 |
 | Table 2 note: AG inside (Ward) | 0.919 | main:1133 |
