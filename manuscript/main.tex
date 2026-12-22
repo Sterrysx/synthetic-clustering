@@ -825,7 +825,7 @@ $p = 10$ and $\sigma \le 2$ the scan selects $\hat{k}_R = 2$ for $85.0\%$
 ($k$-means) and $89.2\%$ (Ward) of original datasets. At $\sigma = 6$, where
 the groups are separated but not trivially so, agreement falls with $p$
 ($k$-means $0.948$, $0.932$ and $0.907$; Ward $0.923$, $0.894$ and $0.854$).
-Third, the collapse cells marked in Table~\ref{tab:factors}, a sixth of the
+Third, the collapse cells marked in Table~\ref{tab:factors}, $13$--$17\%$ of the
 design, contribute near-automatic agreement and raise the overall values. The
 distribution family produces a consistent gap under both references, which
 Section~\ref{sec:distribution} examines.
@@ -890,7 +890,7 @@ and the floor already places $k$-means below Ward (in 124, 134 and 129 of the
 almost every scenario (MCD 144 and 139 of 144 for $k$-means and Ward; MVD 144
 and 140; $\Delta G$ 144 and 125; $p < 10^{-18}$ for each), but the excess is
 not smaller for $k$-means: it is larger for MCD ($0.079$ versus $0.053$;
-Wilcoxon $p = 4.3 \times 10^{-6}$) and similar for MVD ($0.070$ versus $0.069$; $p = 0.963$) and slightly larger for
+Wilcoxon $p = 4.3 \times 10^{-6}$) and similar for MVD ($0.070$ versus $0.069$; $p = 0.963$, but $p = 0.028$ at $n = 50$) and slightly larger for
 $\Delta G$ ($0.009$ versus $0.007$; $p = 0.044$, and $p = 0.002$ at $n = 50$). The
 lower geometric distortion of $k$-means on synthetic data is therefore
 inherited from its lower distortion under resampling, not produced by a smaller effect of synthesis.
@@ -903,7 +903,7 @@ within-component standard deviations beyond resampling. Dispersion behaves
 differently. The relative variance difference shows that a synthetic
 cluster's dispersion deviates from the original's by $9.2\%$ on average for
 $k$-means and $16.5\%$ for Ward, of which $5.8$ and $13.3$ points are
-resampling; the excess added by synthesis is about $3.4$ points for both
+resampling; the excess added by synthesis is about $3.3$ points for both
 ($0.034$ versus $0.032$; $p = 0.627$, but $p = 0.024$ at $n = 50$). This excess does not decline with separation; it is larger at high than at low separation ($k$-means $0.021$, $0.022$, $0.042$ and $0.050$ across
 the four levels of $\sigma$; Ward $0.013$, $0.011$, $0.050$ and $0.052$). The
 decline of absolute MVD with $\sigma$ is thus mostly a decline of the floor
@@ -1122,7 +1122,7 @@ transferred ARI of Section~\ref{sec:metrics}; for Ward its self-transfer ARI on 
 Under proper synthesis, all metrics show the same qualitative pattern as the simulation, with mostly larger magnitudes (Table~\ref{tab:case}), and every geometric metric exceeds its bootstrap floor for both methods by more than four Monte Carlo standard errors.
 ARI is $0.856$ for $k$-means and $0.797$ for Ward, below its bootstrap null by
 $0.066$ and $0.040$: synthesis also moves patients between groups beyond what
-resampling does, as it does over the whole simulation ($0.034$ and $0.009$
+resampling does, as it does over the whole simulation ($0.035$ and $0.009$
 below the null; Supplementary Section~S10). Against the clinical classes, the
 original partitions give an ARI of $0.504$ ($k$-means) and $0.536$ (Ward), the
 partitions transferred from the synthetic data $0.481$ and $0.471$, and those
@@ -1186,7 +1186,7 @@ against $0.479$ and $0.446$ at $k = 3$ and $4$, for $k$-means) but has little
 effect on agreement between original and synthetic estimates. Most of the
 effect of $k$ is a property of the clustering problem that synthesis
 reproduces rather than a distortion that synthesis introduces. Where groups
-overlap, a sixth of the design consists of collapse cells in which the
+overlap, $13$--$17\%$ of the design consists of collapse cells in which the
 silhouette scan returns two groups for every original dataset, and agreement
 there is close to automatic.
 
@@ -1201,12 +1201,12 @@ both methods ($0.043$ and $0.021$) and larger for $k$-means, a
 difference confirmed by the replication with $n = 50$ (Supplementary
 Section~S12) and by partition-level agreement (Section~\ref{sec:geometry}). The geometry tells the same story. $k$-means shows lower centroid,
 dispersion and cluster-size distortion on synthetic data, but most of each
-metric is reproduced by resampling alone, and the excess added by synthesis is not smaller for $k$-means (larger for MCD and ARI, similar for MVD, $\Delta G$ and RVD). Where $k$-means loses more, in count agreement and centroid location, the difference comes mainly from the extra resampling of proper synthesis; the contributions of the trees do not differ significantly between the two methods. For an applied analyst, the practical implication is that the choice of
+metric is reproduced by resampling alone, and the excess added by synthesis is not smaller for $k$-means (larger for MCD and ARI, slightly larger for $\Delta G$, similar for MVD and RVD). Where $k$-means loses more, in count agreement and centroid location, the difference comes mainly from the extra resampling of proper synthesis; the contributions of the trees do not differ significantly between the two methods. For an applied analyst, the practical implication is that the choice of
 algorithm matters more for the fidelity of a synthetic-data analysis than
 accuracy against a ground truth would suggest, and that the reason is the
 stability of the estimator rather than the generator.
 
-Third, CART synthesis is not utility-neutral, but on average the trees are the smaller part of its cost. Proper synthesis adds a positive excess over the resampling floor to every geometric metric in almost every scenario. On average over the 144 scenarios, the extra resampling accounts for $65$--$74\%$ of the MCD excess and $48$--$62\%$ of the MVD excess; for Ward's MVD the two parts are about equal, and the shares vary between scenarios. With the non-proper default of \texttt{synthpop}, the excess would be only the part due to the trees. The contribution of the trees is positive in $90$ to $115$ of the 144 scenarios, depending on the geometric metric and algorithm. They cost little agreement in the number of groups: a small loss for $k$-means ($-0.006$) and none for Ward. After synthesis the count agreement falls below the bootstrap null on both families, by $0.033$ and $0.017$ on Normal data; on skewed Gamma data it falls further for $k$-means, most when groups overlap. There the trees visibly harden smooth density gradients into axis-aligned blocks, but this does not make their part of the distortion consistently larger: their part of both the dispersion and the centroid distortion is smaller than on Normal data for both methods. In relative terms synthesis changes within-cluster dispersion by about $3.4$ percentage points beyond resampling, more at high than at low separation.
+Third, CART synthesis is not utility-neutral, but on average the trees are the smaller part of its cost. Proper synthesis adds a positive excess over the resampling floor to every geometric metric in almost every scenario. On average over the 144 scenarios, the extra resampling accounts for $65$--$74\%$ of the MCD excess and $48$--$62\%$ of the MVD excess; for Ward's MVD the two parts are about equal, and the shares vary between scenarios. With the non-proper default of \texttt{synthpop}, the excess would be only the part due to the trees. The contribution of the trees is positive in $90$ to $115$ of the 144 scenarios, depending on the metric of Supplementary Table~S13 and the algorithm. They cost little agreement in the number of groups: a small loss for $k$-means ($-0.004$) and none for Ward. After synthesis the count agreement falls below the bootstrap null on both families, by $0.033$ and $0.017$ on Normal data; on skewed Gamma data it falls further for $k$-means, most when groups overlap. There the trees visibly harden smooth density gradients into axis-aligned blocks, but this does not make their part of the distortion consistently larger: their part of both the dispersion and the centroid distortion is smaller than on Normal data for both methods. In relative terms synthesis changes within-cluster dispersion by about $3.3$ percentage points beyond resampling, more at high than at low separation.
 
 Fourth, and methodologically, neither an internal validity index nor raw
 agreement is a sufficient check. Mean silhouette width at the planted $k$ remains almost unchanged even where centroid and dispersion fidelity degrade. Checking only mean silhouette width at the planted number of groups can therefore miss geometric distortion, and may suggest that structure is intact in precisely the settings where this analysis shows it is not. Raw agreement, in turn, mixes
@@ -1379,7 +1379,7 @@ reshaping its geometry. Both algorithms recover well-separated structure
 reliably and struggle together when groups overlap. Where they diverge is in
 how often each reproduces, on synthetic data, the number of groups it would have
 found on the original data: $k$-means does so more often on skewed data, and not
-on Normal data, because its estimate is already more stable under bootstrap resampling, not because synthesis damages it less. Beyond a bootstrap resample, synthesis adds a small but systematic distortion to the location, dispersion and membership of the groups, despite little change in mean silhouette width at the planted number of groups. Across the 144 scenarios, the extra resampling of proper synthesis accounts for $65$--$74\%$ of the mean centroid excess and $48$--$62\%$ of the mean dispersion excess: it is the larger part except for Ward's dispersion, where the trees and the extra resampling contribute about equally.
+on Normal data, because its estimate is already more stable under bootstrap resampling, not because synthesis damages it less. Beyond a bootstrap resample, synthesis adds a small but systematic distortion to the location, dispersion and membership of the groups, despite little change in mean silhouette width at the planted number of groups. Across the 144 scenarios, the extra resampling of proper synthesis accounts for $65$--$74\%$ of the mean centroid excess (MCD) and $48$--$62\%$ of the mean dispersion excess (MVD): it is the larger part except for Ward's dispersion, where the trees and the extra resampling contribute about equally.
 
 The comparison used here is not tied to the simulation. It requires only a
 reference partition obtained from the original data and a resampling null, both

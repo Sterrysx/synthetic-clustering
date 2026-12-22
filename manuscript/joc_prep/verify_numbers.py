@@ -8,15 +8,16 @@ Recomputes, from the stored per-row results only
     results/nonproper/relative_metrics.parquet (the three-way split in the abstract)
     results/logs/v5check_seed_test_rows.parquet (make seeds; checked against its summary JSON)
 and the summaries of the timing checks,
-results/scaling_timings.json, results/logs/v5check_scaling.json and v5check_thread_bench.json (make timing), the proper-synthesis numbers reported in the abstract, Sections 2-5 and the tables of
-main.tex, and in the tables and table-related prose of supplementary.tex, and
-compares it with the value printed in the manuscript. It checks selected proper-synthesis
-results, and their repeats in the Discussion and the cover letter. It does not import
-analyze/09_tables.py, so it is independent of the code that wrote the tables. One exception:
-the block "summary files" reads the JSON summaries that analyze/ writes for the transferred
-ARI, the split into trees and extra resampling, and the n = 50 replication; those checks tie
-the prose to the stored results but are not independent of analyze/. The case study needs a
-separate check.
+results/scaling_timings.json, results/logs/v5check_scaling.json and v5check_thread_bench.json (make timing), the numbers reported in the abstract, Sections 2-6 and Tables 2-4 of main.tex,
+in Tables S1-S7 and the related prose of supplementary.tex, and in the cover letter, and
+compares each with the value printed in the manuscript. It does not import analyze/08_numbers.py
+or analyze/09_tables.py, so it is independent of the code that wrote the summaries and tables;
+it does rely on the per-row files written by analyze/04_fidelity.py and 05_floor.py.
+One exception: the block "summary files" reads the JSON summaries that analyze/ writes for the
+transferred ARI, the split into trees and extra resampling, and the n = 50 replication; those
+checks tie the prose to the stored results but are not independent of analyze/.
+Not checked: the case study (Section 4 except its two simulation repeats, Tables 5, S11, S14)
+and the cells of Tables S8, S10, S12 and S13.
 
 Run from anywhere:  python manuscript/joc_prep/verify_numbers.py [--lines OUT.json]
 The large parquet files are not in git: set SYNTHCLUST_RESULTS to the results directory of a
@@ -232,6 +233,7 @@ FLS = [f / o for f, n, o in SPL.values()]; TRS = [(n - f) / o for f, n, o in SPL
 for w in ("Abstract", "Cover letter"):
     c(f"{w} floor share of centroid/dispersion distortion, min", "63", min(FLS), "pct0"); c(f"{w} floor share of centroid/dispersion distortion, max", "88", max(FLS), "pct0")
 c("Abstract tree share, min", "4", min(TRS), "pct0", at="the trees"); c("Abstract tree share, max", "16", max(TRS), "pct0", at="the trees $4$--")
+c("Cover letter tree share, min", "4", min(TRS), "pct0", at="smaller part ("); c("Cover letter tree share, max", "16", max(TRS), "pct0", at="smaller part (4–")
 c("Abstract extra-resampling share, min", "8", min(RSS), "pct0", at="proper synthesis"); c("Abstract extra-resampling share, max", "21", max(RSS), "pct0", at="proper synthesis $8$--")
 # 2 Synthetic data: k-means refits with independent seeds
 c("S2 seeds pairs", "14,400", SEED["pairs"], "int"); c("S2 seeds khat unchanged", "95.5", SEED["khat_same"], "pct")
@@ -250,7 +252,7 @@ c("S3.2 AG overall", "0.844", g("ag_km_full"), at="overall agreement of"); c("S3
 c("S3.2 orig. recovery sigma=0.1", "0.239", g("or_km_full", sep=0.1)); c("S3.2 orig. recovery sigma=0.1", "0.322", g("or_hc_full", sep=0.1))
 for kk, x in zip((2, 3, 4), ("0.799", "0.479", "0.446")): c(f"S3.2 RR k={kk} (k-means)", x, g("rr_km_full", k=kk))
 c("S3.2 RR k>=3, sigma<=2, max", "0.14", float(S[(S.k >= 3) & (S.sep <= 2)].groupby(["k", "sep"])[["rr_km_full", "rr_hc_full"]].mean().max().max()), "ub")
-c("S3.2 RR k>=3, sigma=10, min (about)", "0.90", float(S[(S.k >= 3) & (S.sep == 10)].groupby("k")[["rr_km_full", "rr_hc_full"]].mean().min().min()), "approx:0.90", at="about")
+c("S3.2 RR k>=3, sigma=10, min (about)", "0.90", float(S[(S.k >= 3) & (S.sep == 10)].groupby("k")[["rr_km_full", "rr_hc_full"]].mean().min().min()), "d", at="about")
 for kk, x in zip((2, 3, 4), ("0.847", "0.835", "0.848")): c(f"S3.2 AG k={kk} (k-means)", x, g("ag_km_full", k=kk))
 c("S3.2 eta2 RR sep", "0.533", E["rr_km_full"]["sep"]); c("S3.2 eta2 RR sep", "0.556", E["rr_hc_full"]["sep"])
 c("S3.2 eta2 RR k", "0.235", E["rr_km_full"]["k"]); c("S3.2 eta2 RR k", "0.308", E["rr_hc_full"]["k"])
@@ -324,7 +326,7 @@ c("S3.4 MCDsd sigma=0.1 (Ward)", "0.866", g("o_mcd_sd_hc", sep=0.1)); c("S3.4 MC
 c("S3.4 MCDsd excess 'about'", "0.11", g("ex_mcd_sd_km"), at="centroids by about"); c("S3.4 MCDsd excess 'about'", "0.08", g("ex_mcd_sd_hc"))
 c("S3.4 RVD observed", "9.2", g("o_rvd_km"), "pct"); c("S3.4 RVD observed", "16.5", g("o_rvd_hc"), "pct")
 c("S3.4 RVD floor (points)", "5.8", g("fl_rvd_km"), "pct", at="of which"); c("S3.4 RVD floor (points)", "13.3", g("fl_rvd_hc"), "pct")
-c("S3.4 RVD excess 'about 3.3 points'", "3.4", g("ex_rvd_km"), "pct")
+c("S3.4 RVD excess 'about 3.3 points' (mean of both)", "3.3", (g("ex_rvd_km") + g("ex_rvd_hc")) / 2, "pct")
 c("S3.4 RVD excess", "0.034", g("ex_rvd_km"), at="for both ("); c("S3.4 RVD excess", "0.032", g("ex_rvd_hc"), at="versus"); c("S3.4 RVD excess p", "0.627", T["exdiff_rvd"]["p"], "p")
 XK, XH = ("0.021", "0.022", "0.042", "0.050"), ("0.013", "0.011", "0.050", "0.052")
 for i, (sp, xk, xh) in enumerate(zip(SEPS, XK, XH)):
@@ -338,7 +340,7 @@ for i, pp in enumerate((2, 5, 10)):
     c(f"S3.4 MVD/p p={pp} (Ward)", XH[i], g("o_mvd_pc_hc", p=pp), at=seq(XH, i, "10$; Ward"))
     c(f"S3.4 MVD/p excess p={pp}", EK[i], g("ex_mvd_pc_km", p=pp), at=seq(EK, i, "with $p$ ($k$-means"))
     c(f"S3.4 MVD/p excess p={pp} (Ward)", EH[i], g("ex_mvd_pc_hc", p=pp), at=seq(EH, i, f"${EK[-1]}$; Ward"))
-c("S3.4 dG Normal/Gamma k-means", "0.028", g("o_dgini_km", distribution="normal")); c("S3.4 dG Normal/Gamma k-means", "0.034", g("o_dgini_km", distribution="gamma"), at="$0.028$ versus")
+c("S3.4 dG Normal/Gamma k-means", "0.028", g("o_dgini_km", distribution="normal"), at="S3b; $\\Delta G$ $"); c("S3.4 dG Normal/Gamma k-means", "0.034", g("o_dgini_km", distribution="gamma"), at="$0.028$ versus")
 c("S3.4 dG Normal/Gamma Ward", "0.055", g("o_dgini_hc", distribution="normal"), at="for $k$-means,")
 c("S3.4 dG Normal/Gamma Ward", "0.064", g("o_dgini_hc", distribution="gamma"), at="versus")
 # 3.5 distribution
@@ -415,17 +417,18 @@ for x, col, f, at in (("0.844", "ag_km_full", {}, "Ward's linkage ("), ("0.811",
                       ("0.887", "ag0_km", {}, "$\\mathrm{AG}_0$"), ("0.833", "ag0_hc", {}, "PREV versus")):
     c("S5 Discussion second finding", x, g(col, **f), at=at.replace("PREV", f"${prev}$")); prev = x
 c("S5 Discussion second finding: lost beyond resampling", "0.043", -g("ex_km")); c("S5 Discussion second finding: lost beyond resampling", "0.021", -g("ex_hc"))
-c("S5 Discussion third finding: relative dispersion excess", "3.4", g("ex_rvd_km"), "pct")
+c("S5 Discussion third finding: relative dispersion excess (mean of both)", "3.3", (g("ex_rvd_km") + g("ex_rvd_hc")) / 2, "pct")
 for x, v, k, at in (("0.694", g("ag_km_full", sep=0.1), "d", None), ("0.978", g("ag_km_full", sep=10.0), "d", None),
                     ("0.043", -g("ex_km"), "d", None), ("0.021", -g("ex_hc"), "d", None),
                     ("0.844", g("ag_km_full"), "d", None), ("0.811", g("ag_hc_full"), "d", "0.844 versus"), ("4.5e-6", T["AG"]["p"], "p", None),
                     ("0.815", g("ag_km_full", distribution="gamma"), "d", "Gamma data ("), ("0.733", g("ag_hc_full", distribution="gamma"), "d", None),
                     ("0.872", g("ag_km_full", distribution="normal"), "d", None), ("0.890", g("ag_hc_full", distribution="normal"), "d", None),
                     ("0.887", g("ag0_km"), "d", None), ("0.833", g("ag0_hc"), "d", None),
-                    ("0.575", g("rr_km_full"), "d", None), ("0.579", g("rr_hc_full"), "d", None), ("3.4", g("ex_rvd_km"), "pct", "by about")):
+                    ("0.575", g("rr_km_full"), "d", None), ("0.579", g("rr_hc_full"), "d", None), ("3.3", (g("ex_rvd_km") + g("ex_rvd_hc")) / 2, "pct", "by about")):
     c("Cover letter findings", x, v, k, at=at)
-for w in ("S3.2", "S5 Discussion"):
-    c(f"{w} collapse cells 'a sixth of the design'", "1/6", (COL[("full", "km")]["evals"] + COL[("full", "hc")]["evals"]) / 2, "approx:0.1667", words="a sixth of the")
+for w, at in (("S3.2", "tab:factors}, $"), ("S5 Discussion", "overlap, $")):
+    c(f"{w} collapse cells, share of the design (k-means)", "13", COL[("full", "km")]["evals"], "pct0", at=at)
+    c(f"{w} collapse cells, share of the design (Ward)", "17", COL[("full", "hc")]["evals"], "pct0", at="$13$--$")
 # Supplementary prose
 c("Supp S2 exact agreement sigma=0.1/10 (k-means)", "69.4", CT["km"][0.1][1] / 100, "pct"); c("Supp S2", "97.8", CT["km"][10.0][1] / 100, "pct")
 c("Supp S2 exact agreement sigma=0.1/10 (Ward)", "66.7", CT["hc"][0.1][1] / 100, "pct"); c("Supp S2", "97.3", CT["hc"][10.0][1] / 100, "pct")
@@ -466,6 +469,7 @@ AO, AW = ARI["overall"], ARI["wilcoxon_144_scenario_means"]["all"]
 N50W = N50["item1_count_null"]["full"]["wilcoxon_144_scenario_means"]
 N50G = N50["item2_geometric_floor"]["wilcoxon_144_scenario_means"]["dgini"]
 N50R = N50["item3_scale_free"]["wilcoxon_144_scenario_means"]["rvd"]
+N50M = N50["item2_geometric_floor"]["wilcoxon_144_scenario_means"]["mvd"]
 tree = lambda m, a: ASP[f"{m}_{a}"]["tree"]; ext = lambda m, a: ASP[f"{m}_{a}"]["resampling"]
 cell = lambda m, a, key, grp="by_sep": ASP[f"{m}_{a}"][grp][key]  # B (floor), NP (non-proper), P (proper)
 # Section 2: self-transfer ARI
@@ -486,7 +490,7 @@ for w in ("S3.4 ARI", "Supp S10 ARI"):
     c(f"{w} self-transfer Ward", "0.798", AO["ceiling_hc"], at="only")
 c("Supp S10 ARI self-transfer k-means", "1.000", AO["ceiling_km"], at="it averages"); c("Supp S10 ARI self-transfer Ward (first)", "0.798", AO["ceiling_hc"], at="nearest-centroid one, and")
 c("Supp S10 ARI self-transfer k-means (caption)", "1.000", AO["ceiling_km"], at="for $k$-means it is")
-for m, a, x, tot in (("mcd", "km", "0.020", "0.079"), ("mcd", "hc", "0.018", "0.053"), ("mvd", "km", "0.027", "0.070"), ("mvd", "hc", "0.036", "0.069")):
+for m, a, x in (("mcd", "km", "0.020"), ("mcd", "hc", "0.018"), ("mvd", "km", "0.027"), ("mvd", "hc", "0.036")):
     c(f"S3.4 split trees {m} {a}", x, tree(m, a)["mean_diff"], at={"km": "contribute", "hc": f"for $k$-means and"}[a] if m == "mcd" else {"km": "Ward,", "hc": "and"}[a])
 c("S3.4 split trees ARI k-means", "0.010", -tree("ari", "km")["mean_diff"], at="for MVD, and"); c("S3.4 split total ARI k-means", "0.035", -ASP["ari_km"]["total"]["mean_diff"], at="for MVD, and $0.010$ of")
 c("S3.4 split trees ARI Ward", "0.006", -tree("ari", "hc")["mean_diff"], at="of $0.035$ and"); c("S3.4 split total ARI Ward", "0.009", -ASP["ari_hc"]["total"]["mean_diff"], at="and $0.006$ of")
@@ -522,11 +526,15 @@ c("Supp n50 Ward Gamma sigma=2 AG", "0.536", N50F["full"]["by_distribution_x_sep
 c("Cover letter n50 excess difference p", "3.9e-5", N50W["all"]["excess_km_vs_excess_hc"]["p"], "p")
 
 RSH = {m: [ASP[f"{m}_{a}"]["shares"]["resampling_of_excess"] for a in ("km", "hc")] for m in ("mcd", "mvd")}
-NPOS = [tree(m, a)["n_pos"] for m in ("mcd", "mvd", "dgini") for a in ("km", "hc")]
+NPOS = [tree(m, a)["n_pos"] for m in ("mcd", "mvd", "dgini", "rvd") for a in ("km", "hc")]  # the metrics of Table S13
 for w in ("S5 Discussion", "S6 Conclusions", "Cover letter"):
     c(f"{w} resampling share of MCD excess, min", "65", min(RSH["mcd"]), "pct0", at="accounts for"); c(f"{w} resampling share of MCD excess, max", "74", max(RSH["mcd"]), "pct0")
-    c(f"{w} resampling share of MVD excess, min", "48", min(RSH["mvd"]), "pct0", at="excess and"); c(f"{w} resampling share of MVD excess, max", "62", max(RSH["mvd"]), "pct0")
+    c(f"{w} resampling share of MVD excess, min", "48", min(RSH["mvd"]), "pct0", at={"S5 Discussion": "excess and"}.get(w, "(MCD) and")); c(f"{w} resampling share of MVD excess, max", "62", max(RSH["mvd"]), "pct0")
 c("S5 Discussion trees positive, min", "90", min(NPOS), "int", at="positive in"); c("S5 Discussion trees positive, max", "115", max(NPOS), "int", at="to")
+c("S5 Discussion trees AG k-means", "-0.004", tree("ag", "km")["mean_diff"], at="for $k$-means ($")
+c("S4 simulation ARI excess k-means", "0.035", -AO["ex_km"], at="whole simulation ($"); c("S4 simulation ARI excess Ward", "0.009", -AO["ex_hc"], at="$0.035$ and $")
+c("S3.4 n50 MVD excess p", "0.028", N50M["excess_km_vs_excess_hc"]["p"], "p", at="0.963$, but $p =")
+c("Supp n50 main-design MVD excess p", "0.963", T["exdiff_mvd"]["p"], "p", at="MVD excess ($p ="); c("Supp n50 MVD excess p", "0.028", N50M["excess_km_vs_excess_hc"]["p"], "p", at="0.963$ and")
 
 def decimals(s):
     m = re.search(r"\.(\d+)", s); return len(m.group(1)) if m else 0
@@ -572,6 +580,7 @@ SEC = {  # label prefix -> (file, heading that opens the region, pattern of the 
     "S3.4": ("main", r"\subsection{Geometric fidelity}", SUB),
     "S3.5": ("main", r"\subsection{Distribution family}", SUB),
     "S3.6": ("main", r"\subsection{Agreement between the two algorithms}", SUB),
+    "S4": ("main", r"\section{Case study", r"^\\section\{"),
     "S5": ("main", r"\section{Discussion}", r"^\\section\{"),
     "S6 Conclusions": ("main", r"\section{Conclusions}", None),
     "Cover letter": ("cover_letter", r"\begin{document}", None),
@@ -767,14 +776,16 @@ TAB["Table S1 (supp_table.tex)"] = (32 * 4 + 8, bad_s1)
 # ---------------------------------------------------------------- report
 nt = sum(v[0] for v in TAB.values()); ntb = sum(len(v[1]) for v in TAB.values())
 lines = ["# VERIFICATION: independent number check of manuscript v5", "",
-         "Generated by `manuscript/joc_prep/verify_numbers.py`. Every value is recomputed from the stored",
+         "Generated by `manuscript/joc_prep/verify_numbers.py`. Most values are recomputed from the stored",
          "per-row files (`results/khat_fidelity_full.parquet`, `results/bootstrap_null.parquet`,",
-         "`results/relative_metrics.parquet`, `results/khat_fidelity_full_m100.parquet`) and the",
-         "summaries of two checks (`results/logs/v5check_seed_test.json` and its rows; `results/scaling_timings.json`,",
+         "`results/relative_metrics.parquet`, `results/khat_fidelity_full_m100.parquet`,",
+         "`results/nonproper/relative_metrics.parquet`) and the summaries of two checks",
+         "(`results/logs/v5check_seed_test.json` and its rows; `results/scaling_timings.json`,",
          "`results/logs/v5check_scaling.json`, `results/logs/v5check_thread_bench.json`).",
-         "The script does not read `fullrange_summary.json`,",
-         "`bootstrap_summary.json` or `v5_extra_numbers.json` and does not import `analyze/09_tables.py`,",
-         "so the check is independent of the code that produced the tables.", "",
+         "The script does not import `analyze/08_numbers.py` or `analyze/09_tables.py`, so these checks are",
+         "independent of the code that produced the summaries and tables. Exception: the block \"summary files\"",
+         "reads `ari_summary.json`, `arm_split.json` and `n50_m100/{bootstrap,fullrange}_summary.json` for",
+         "the transferred ARI, the split into trees and extra resampling and the n = 50 replication.", "",
          "Conventions reproduced: agreement proportions pooled over evaluations (equal to the mean of the",
          "144 scenario means, since the design is balanced); Wilcoxon signed-rank tests with scipy's default",
          "method on the 144 (or 72, or 18) paired scenario means, differences rounded to 1e-12; partial eta^2",
@@ -782,7 +793,7 @@ lines = ["# VERIFICATION: independent number check of manuscript v5", "",
          "A printed value passes when it equals",
          "the recomputed value rounded to the printed number of decimals (half-way ties accepted).", "",
          "## Summary", "",
-         f"- Prose numbers (abstract, Sections 2-5, table notes, supplementary prose, cover letter): **{nchk} checked, {nbad} mismatches**.",
+         f"- Prose numbers (abstract, Sections 2-6, table notes, supplementary prose, cover letter): **{nchk} checked, {nbad} mismatches**.",
          f"- Table cells (Tables 2-4 and S1-S7): **{nt} checked, {ntb} mismatches**.",
          f"- Prose numbers tied to one line of the .tex files: **{nloc} of {len(LOC)}**; not tied: **{len(badloc)}**"
          + ("" if not badloc else " (" + "; ".join(f"{x['where']} {x['shown']}" for x in badloc) + ")") + ".",
@@ -793,11 +804,10 @@ lines = ["# VERIFICATION: independent number check of manuscript v5", "",
          "  `05-relative.log`, `06.log`), and the 21 GB.",
          "  Design constants (144 scenarios, 720,000 evaluations, 60,000 pairs per point, 36/48/72 scenarios",
          "  per stratum, B = 30) were checked against the parquet row counts only.",
-         "  Also not checked here: Table 5 (case study) and Supplementary Tables S8 (complexity), S10 (ARI),",
-         "  S11 (synthesis orders), S12 (n = 50), S13 (trees and extra resampling) and S14 (non-proper case",
-         "  study), and the prose of the decomposition (except the shares in the abstract), the case study, the",
-         "  transferred ARI and the n = 50 replication. The final code review (21 Dec 2026) checked these",
-         "  separately against the results files and found no mismatch.", "",
+         "  Also not checked here: Table 5 (case study) and the cells of Supplementary Tables S8 (complexity),",
+         "  S10 (ARI), S11 (synthesis orders), S12 (n = 50), S13 (trees and extra resampling) and S14",
+         "  (non-proper case study), and the case-study prose (Section 4, except its two simulation repeats).",
+         "  The case-study results did not change in the 22 Dec 2026 rerun (only run times did).", "",
          "## Tables", "", "| Table | cells checked | mismatches |", "|---|---|---|"]
 for k_, (n, bad) in TAB.items():
     lines.append(f"| {k_} | {n} | {len(bad)}{(' ' + str(bad)) if bad else ''} |")
