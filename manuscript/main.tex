@@ -448,9 +448,9 @@ $g$ explicitly. Every $k$-means fit, on original and synthetic data alike, uses
 \texttt{random\_state = 42} with ten initialisations, so the original and
 synthetic fits share the same random-number stream, although their starting
 centroids differ because they are drawn from different data. Refitting the synthetic data with
-independent seeds (replicate 1 and the first 20 draws of every scenario,
-2{,}880 pairs) left $\hat{k}_S$ unchanged in $95.4\%$ of pairs, changed mean AG
-by $0.0038$ ($0.8285$ versus $0.8247$; paired $t$-test over the 144 scenarios, $p = 0.17$) and mean MCD, MVD and $\Delta G$ by
+independent seeds (every replicate and the first 20 draws of each scenario,
+14{,}400 pairs) left $\hat{k}_S$ unchanged in $95.5\%$ of pairs, changed mean AG
+by $0.0014$ ($0.8414$ versus $0.8400$; paired $t$-test over the 144 scenarios, $p = 0.27$) and mean MCD, MVD and $\Delta G$ by
 less than $0.001$, so the shared seed does not drive the results. Both stages are embarrassingly
 parallel over scenarios and were distributed across $20$ worker processes on a single multi-core workstation (Section~S8 of the supplementary material).
 
@@ -730,40 +730,40 @@ separation, stratified by the true number of groups.
 
 Separation is the decisive factor under both references. Against the planted
 number of groups, recovery rises from $0.247$ ($k$-means) and $0.280$ (Ward)
-at $\sigma = 0.1$, through $0.297$ and $0.299$ at $\sigma = 2$, to $0.808$ and
-$0.788$ at $\sigma = 6$ and $0.952$ and $0.949$ at $\sigma = 10$. The
+at $\sigma = 0.1$, through $0.295$ and $0.297$ at $\sigma = 2$, to $0.816$ and
+$0.801$ at $\sigma = 6$ and $0.941$ and $0.940$ at $\sigma = 10$. The
 transition is sharp: up to $\sigma = 2$ recovery is low and dominated by the
 overlap of the groups themselves, while at $\sigma = 10$ it is high for every
 $k$.
 
 Against the number estimated from the original data the picture is markedly
 more favourable, and the gap is largest exactly where the groups overlap:
-agreement is $0.690$ ($k$-means) and $0.662$ (Ward) at $\sigma = 0.1$, rising
-to $0.980$ and $0.974$ at $\sigma = 10$, for overall agreement of $0.841$ and
-$0.814$. The explanation is that at low separation the algorithms frequently
+agreement is $0.694$ ($k$-means) and $0.667$ (Ward) at $\sigma = 0.1$, rising
+to $0.978$ and $0.973$ at $\sigma = 10$, for overall agreement of $0.844$ and
+$0.811$. The explanation is that at low separation the algorithms frequently
 fail to recover the planted count from the original data as well: at
-$\sigma = 0.1$, $k$-means finds the true $k$ in only $0.244$ of original
-datasets and Ward in $0.339$. Much of what the first reference records as a
+$\sigma = 0.1$, $k$-means finds the true $k$ in only $0.239$ of original
+datasets and Ward in $0.322$. Much of what the first reference records as a
 failure of synthesis is therefore a failure of clustering under overlap, which
 synthesis reproduces.
 
 The number of groups behaves very differently under the two references.
-Against the planted count, recovery is much higher for fewer groups: $0.823$
-for $k$-means at $k = 2$, against $0.468$ at $k = 3$ and $0.436$ at $k = 4$;
+Against the planted count, recovery is much higher for fewer groups: $0.799$
+for $k$-means at $k = 2$, against $0.479$ at $k = 3$ and $0.446$ at $k = 4$;
 in the overlapping regime the three- and four-group cases are almost never
 recovered (at most $0.12$), yet they exceed $0.90$ once $\sigma = 10$. Against
-the original data, this pattern largely disappears ($0.852$, $0.843$ and
-$0.828$). The difficulty of larger $k$ thus lies mainly in the clustering
+the original data, this pattern largely disappears ($0.847$, $0.835$ and
+$0.848$). The difficulty of larger $k$ thus lies mainly in the clustering
 problem, which synthesis reproduces, rather than in synthesis itself. The
 partial $\eta^2$ values from the main-effects model make the contrast
-explicit: for the planted reference, separation ($0.561$ for $k$-means,
-$0.576$ for Ward) and $k$ ($0.292$ and $0.356$) dominate, whereas for
-agreement with the original data separation ($0.235$ and $0.225$) is followed by correlation and distribution family, in that order for $k$-means
-($0.139$ and $0.017$) and in the reverse order for Ward ($0.078$ and $0.103$),
-with $k$ at about $0.002$. For agreement, however, the main effects
-explain only a third of the variation ($R^2 = 0.330$ and $0.351$); adding all
-two-way interactions raises $R^2$ to $0.589$ and $0.610$, with large
-correlation-by-separation terms ($0.267$ and $0.172$), so the ranking
+explicit: for the planted reference, separation ($0.533$ for $k$-means,
+$0.556$ for Ward) and $k$ ($0.235$ and $0.308$) dominate, whereas for
+agreement with the original data separation ($0.243$ and $0.241$) is followed by correlation and distribution family, in that order for $k$-means
+($0.127$ and $0.020$) and in the reverse order for Ward ($0.062$ and $0.112$),
+with $k$ at about $0.001$. For agreement, however, the main effects
+explain only a third of the variation ($R^2 = 0.333$ and $0.368$); adding all
+two-way interactions raises $R^2$ to $0.573$ and $0.579$, with large
+correlation-by-separation terms ($0.272$ and $0.164$), so the ranking
 describes average tendencies rather than a separable structure.
 Table~\ref{tab:factors} reports the marginal means for every design factor
 under both references.
@@ -801,30 +801,30 @@ under both references.
 \par\smallskip
 \begin{minipage}{0.92\linewidth}\footnotesize
 \textsuperscript{a}All collapse cells lie at $\sigma \le 2$: scenarios with
-$k \ge 3$ in which every original dataset gives $\hat{k}_R = 2$ (22 of 96 for
-$k$-means, 27 of 96 for Ward). They contain $15.3\%$ and $18.8\%$ of all
-evaluations, and agreement is $0.955$ and $0.919$ inside them against $0.800$
-and $0.764$ in the other scenarios with $k \ge 3$ (Supplementary Section~S6).
+$k \ge 3$ in which every original dataset gives $\hat{k}_R = 2$ (19 of 96 for
+$k$-means, 24 of 96 for Ward). They contain $13.2\%$ and $16.7\%$ of all
+evaluations, and agreement is $0.938$ and $0.919$ inside them against $0.818$
+and $0.770$ in the other scenarios with $k \ge 3$ (Supplementary Section~S6).
 \end{minipage}
 \end{table}
 
 Three further patterns in Table~\ref{tab:factors} deserve comment. First,
 agreement with the original data is higher for correlated components
-($0.925$ versus $0.758$ for $k$-means; $0.879$ versus $0.748$ for Ward), but
+($0.921$ versus $0.766$ for $k$-means; $0.869$ versus $0.754$ for Ward), but
 this is an effect of the estimator rather than of synthesis. At
-$\sigma \le 2$ the silhouette scan returns $\hat{k}_R = 2$ for $90.6\%$
-($k$-means) and $86.7\%$ (Ward) of original datasets with $\rho = 0.4$,
-against $41.1\%$ and $61.7\%$ with $\rho = 0$, so original and synthetic
+$\sigma \le 2$ the silhouette scan returns $\hat{k}_R = 2$ for $84.4\%$
+($k$-means) and $85.6\%$ (Ward) of original datasets with $\rho = 0.4$,
+against $43.3\%$ and $63.9\%$ with $\rho = 0$, so original and synthetic
 estimates coincide largely because both collapse onto the smallest candidate.
 Where the estimator is not collapsed ($\sigma \ge 6$), agreement is slightly
-lower for correlated components ($0.945$ versus $0.955$ for $k$-means;
-$0.916$ versus $0.939$ for Ward). Second, dimensionality has opposite effects
-in the two regimes. At $\sigma \le 2$ Ward's agreement rises with $p$ ($0.527$,
-$0.722$ and $0.850$ at $p = 2$, $5$ and $10$), again because of collapse: at
-$p = 10$ and $\sigma \le 2$ the scan selects $\hat{k}_R = 2$ for $84.2\%$
-($k$-means) and $90.0\%$ (Ward) of original datasets. At $\sigma = 6$, where
+lower for correlated components ($0.944$ versus $0.964$ for $k$-means;
+$0.916$ versus $0.948$ for Ward). Second, dimensionality has opposite effects
+in the two regimes. At $\sigma \le 2$ Ward's agreement rises with $p$ ($0.521$,
+$0.704$ and $0.849$ at $p = 2$, $5$ and $10$), again because of collapse: at
+$p = 10$ and $\sigma \le 2$ the scan selects $\hat{k}_R = 2$ for $85.0\%$
+($k$-means) and $89.2\%$ (Ward) of original datasets. At $\sigma = 6$, where
 the groups are separated but not trivially so, agreement falls with $p$
-($k$-means $0.981$, $0.894$ and $0.885$; Ward $0.979$, $0.864$ and $0.803$).
+($k$-means $0.948$, $0.932$ and $0.907$; Ward $0.923$, $0.894$ and $0.854$).
 Third, the collapse cells marked in Table~\ref{tab:factors}, a sixth of the
 design, contribute near-automatic agreement and raise the overall values. The
 distribution family produces a consistent gap under both references, which
@@ -835,15 +835,15 @@ Section~\ref{sec:distribution} examines.
 
 Table~\ref{tab:null} sets $\mathrm{AG}$ beside its bootstrap null. Both
 algorithms agree with the original estimate less often after synthesis than
-after bootstrap resampling: overall $\mathrm{AG}_0$ is $0.886$ for $k$-means
-and $0.835$ for Ward, so the excess is $-0.045$ and $-0.022$. Synthetic
-agreement lies below the null in 101 of the 144 scenarios for $k$-means
-(10 above, 33 ties; Wilcoxon $p = 3.4 \times 10^{-15}$) and in 96 for Ward
-(24 above, 24 ties; $p = 1.1 \times 10^{-9}$). The loss added by synthesis is therefore real but small, a few points of agreement, and on average it comes mostly from the extra resampling: with non-proper synthesis agreement is $0.880$ and $0.835$, slightly below the null for $k$-means ($-0.006$, $p = 0.022$) and equal to it for Ward ($p = 0.41$). It is set against a resampling instability that is already sizeable: even a bootstrap
-resample of the original fails to reproduce $\hat{k}_R$ in $11.4\%$ of cases
-for $k$-means and $16.5\%$ for Ward. Two independent original datasets
+after bootstrap resampling: overall $\mathrm{AG}_0$ is $0.887$ for $k$-means
+and $0.833$ for Ward, so the excess is $-0.043$ and $-0.021$. Synthetic
+agreement lies below the null in 98 of the 144 scenarios for $k$-means
+(10 above, 36 ties; Wilcoxon $p = 9.4 \times 10^{-15}$) and in 93 for Ward
+(25 above, 26 ties; $p = 1.0 \times 10^{-9}$). The loss added by synthesis is therefore real but small, a few points of agreement, and on average it comes mostly from the extra resampling: with non-proper synthesis agreement is $0.883$ and $0.834$, slightly below the null for $k$-means ($-0.004$, $p = 0.037$) and equal to it for Ward ($p = 0.40$). It is set against a resampling instability that is already sizeable: even a bootstrap
+resample of the original fails to reproduce $\hat{k}_R$ in $11.3\%$ of cases
+for $k$-means and $16.7\%$ for Ward. Two independent original datasets
 from the same scenario, a coarser reference that also changes the centroid
-geometry, agree in $0.799$ and $0.778$ of pairs (Supplementary Section~S4).
+geometry, agree in $0.767$ and $0.757$ of pairs (Supplementary Section~S4).
 Synthetic agreement thus lies between the two references: below that of a bootstrap resample, but above that of an independent dataset from the same scenario, whose centroids also differ.
 
 \begin{table}[!tbp]
@@ -865,51 +865,51 @@ Synthetic agreement thus lies between the two references: below that of a bootst
 Figure~\ref{fig:fidelity} traces the geometric-fidelity metrics against
 separation, together with their bootstrap floors, and
 Table~\ref{tab:floor} summarises them. Mean centroid distance falls steeply as
-groups separate, from $0.607$ ($k$-means) and $0.869$ (Ward) at
-$\sigma = 0.1$ to $0.090$ and $0.096$ at $\sigma = 10$, and mean variance
-difference falls from $0.362$ and $0.625$ to $0.113$ and $0.136$. Observed
+groups separate, from $0.608$ ($k$-means) and $0.865$ (Ward) at
+$\sigma = 0.1$ to $0.089$ and $0.095$ at $\sigma = 10$, and mean variance
+difference falls from $0.365$ and $0.618$ to $0.109$ and $0.132$. Observed
 values are lower for $k$-means in 133 of the 144 scenarios for MCD, in 143
-for MVD and in 137 for $\Delta G$ (paired Wilcoxon $p < 10^{-20}$ for each).
+for MVD and in 138 for $\Delta G$ (paired Wilcoxon $p < 10^{-20}$ for each).
 
 Partition-level agreement leads to the same conclusion (Supplementary
 Section~S10). The adjusted Rand index between the original partition and the
-partition transferred from the synthetic data is $0.827$ for $k$-means and
-$0.664$ for Ward, below its bootstrap null ($0.861$ and $0.673$) by $0.034$ and
-$0.009$ (Wilcoxon $p = 1.5 \times 10^{-24}$ and $p = 5.5 \times 10^{-14}$).
+partition transferred from the synthetic data is $0.825$ for $k$-means and
+$0.665$ for Ward, below its bootstrap null ($0.859$ and $0.673$) by $0.035$ and
+$0.009$ (Wilcoxon $p = 1.1 \times 10^{-24}$ and $p = 1.6 \times 10^{-15}$).
 Synthesis therefore moves observations between groups beyond what resampling
-does, and it does so more for $k$-means ($p = 4.1 \times 10^{-16}$), mainly
+does, and it does so more for $k$-means ($p = 2.7 \times 10^{-18}$), mainly
 where the groups overlap ($\sigma \le 2$). The levels of the two methods are not
 directly comparable, because the self-transfer ARI of a Ward partition is only $0.798$ on average.
 
 Most of this distortion, however, is already produced by resampling.
-Bootstrap resampling alone reproduces $0.224$ of the $0.303$ observed MCD for
-$k$-means and $0.406$ of $0.460$ for Ward, $0.153$ of $0.223$ and $0.321$ of
-$0.392$ for MVD, and $0.022$ of $0.030$ and $0.053$ of $0.061$ for $\Delta G$,
-and the floor already places $k$-means below Ward (in 121, 135 and 129 of the
+Bootstrap resampling alone reproduces $0.227$ of the $0.306$ observed MCD for
+$k$-means and $0.404$ of $0.457$ for Ward, $0.154$ of $0.224$ and $0.322$ of
+$0.392$ for MVD, and $0.022$ of $0.031$ and $0.052$ of $0.060$ for $\Delta G$,
+and the floor already places $k$-means below Ward (in 124, 134 and 129 of the
 144 scenarios for MCD, MVD and $\Delta G$). Synthesis adds a positive excess in
-almost every scenario (MCD 144 and 140 of 144 for $k$-means and Ward; MVD 144
-and 140; $\Delta G$ 144 and 125; $p < 10^{-19}$ for each), but the excess is
-not smaller for $k$-means: it is larger for MCD ($0.079$ versus $0.054$;
-Wilcoxon $p = 9.5 \times 10^{-6}$) and similar for MVD ($0.070$ versus $0.071$; $p = 0.913$) and nearly equal for
+almost every scenario (MCD 144 and 139 of 144 for $k$-means and Ward; MVD 144
+and 140; $\Delta G$ 144 and 125; $p < 10^{-18}$ for each), but the excess is
+not smaller for $k$-means: it is larger for MCD ($0.079$ versus $0.053$;
+Wilcoxon $p = 4.3 \times 10^{-6}$) and similar for MVD ($0.070$ versus $0.069$; $p = 0.963$) and nearly equal for
 $\Delta G$ ($0.008$ versus $0.007$; $p = 0.322$, but $p = 0.0006$ at $n = 50$). The
 lower geometric distortion of $k$-means on synthetic data is therefore
 inherited from its lower distortion under resampling, not produced by a smaller effect of synthesis.
 
 The scale-free metrics correct the reading of the separation trend. In units
 of the within-component standard deviation of each coordinate, the centroid displacement still
-falls with separation ($k$-means $0.608$ to $0.198$; Ward $0.870$ to $0.215$),
-and synthesis moves the centroids by about $0.10$ ($k$-means) and $0.08$ (Ward)
+falls with separation ($k$-means $0.608$ to $0.197$; Ward $0.866$ to $0.211$),
+and synthesis moves the centroids by about $0.11$ ($k$-means) and $0.08$ (Ward)
 within-component standard deviations beyond resampling. Dispersion behaves
 differently. The relative variance difference shows that a synthetic
-cluster's dispersion deviates from the original's by $9.0\%$ on average for
-$k$-means and $16.4\%$ for Ward, of which $5.7$ and $13.1$ points are
-resampling; the excess added by synthesis is about $3.3$ points for both
-($0.033$ versus $0.032$; $p = 0.765$, but $p = 0.022$ at $n = 50$). This excess does not decline with separation; it is larger at high than at low separation ($k$-means $0.021$, $0.021$, $0.038$ and $0.052$ across
-the four levels of $\sigma$; Ward $0.013$, $0.013$, $0.048$ and $0.055$). The
+cluster's dispersion deviates from the original's by $9.2\%$ on average for
+$k$-means and $16.5\%$ for Ward, of which $5.8$ and $13.3$ points are
+resampling; the excess added by synthesis is about $3.4$ points for both
+($0.034$ versus $0.032$; $p = 0.627$, but $p = 0.024$ at $n = 50$). This excess does not decline with separation; it is larger at high than at low separation ($k$-means $0.021$, $0.022$, $0.042$ and $0.050$ across
+the four levels of $\sigma$; Ward $0.013$, $0.011$, $0.050$ and $0.052$). The
 decline of absolute MVD with $\sigma$ is thus mostly a decline of the floor
 and a change of units, not a reduction of the dispersion distortion that synthesis introduces.
 
-The excess has two sources (Supplementary Section~S13). The trees alone, measured with non-proper synthesis, contribute $0.020$ of the $0.079$ excess in MCD for $k$-means and $0.018$ of $0.054$ for Ward, $0.026$ of $0.070$ and $0.036$ of $0.071$ for MVD, and $0.009$ of $0.034$ and $0.005$ of $0.009$ for the loss of ARI; the remainder is the extra resampling of proper synthesis. The effect of the trees is small but systematic (MCD increases in 117 and 110 of the 144 scenarios, $p < 10^{-10}$). The larger MCD excess of $k$-means is concentrated in the extra resampling ($0.059$ versus $0.037$, $p = 9.4 \times 10^{-13}$); the difference in the effect of the trees is small and not significant ($0.020$ versus $0.018$, $p = 0.51$). For $k$-means, the growth of the relative dispersion excess with separation comes from the trees, whose part rises from $0.001$ at $\sigma = 0.1$ to $0.030$ at $\sigma = 10$, while that of the extra resampling stays near $0.02$.
+The excess has two sources (Supplementary Section~S13). The trees alone, measured with non-proper synthesis, contribute $0.020$ of the $0.079$ excess in MCD for $k$-means and $0.018$ of $0.053$ for Ward, $0.027$ of $0.070$ and $0.036$ of $0.069$ for MVD, and $0.010$ of $0.035$ and $0.006$ of $0.009$ for the loss of ARI; the remainder is the extra resampling of proper synthesis. The effect of the trees is small but systematic (MCD increases in 115 and 115 of the 144 scenarios, $p < 10^{-10}$). The larger MCD excess of $k$-means is concentrated in the extra resampling ($0.059$ versus $0.034$, $p = 1.4 \times 10^{-13}$); the difference in the effect of the trees is small and not significant ($0.020$ versus $0.018$, $p = 0.59$). For $k$-means, the growth of the relative dispersion excess with separation comes from the trees, whose part rises from $0.002$ at $\sigma = 0.1$ to $0.029$ at $\sigma = 10$, while that of the extra resampling stays near $0.02$.
 
 \begin{figure}[t]
 \centering
@@ -947,19 +947,19 @@ The excess has two sources (Supplementary Section~S13). The trees alone, measure
 
 Total dispersion distortion grows with dimensionality (Supplementary
 Fig.~S3a): MVD rises from $0.07$ at $p = 2$ to $0.40$ at $p = 10$ for $k$-means
-and from $0.14$ to $0.65$ for Ward. Because $v_j$ in Eq.~\eqref{eq:mvd} sums
+and from $0.15$ to $0.64$ for Ward. Because $v_j$ in Eq.~\eqref{eq:mvd} sums
 squared deviations over the $p$ coordinates, $\mathrm{MVD}/p$ is roughly
-constant ($k$-means $0.033$, $0.041$ and $0.040$ at $p = 2, 5, 10$; Ward
-$0.068$, $0.078$ and $0.065$) and the floor grows in the same way, so much of
+constant ($k$-means $0.034$, $0.041$ and $0.040$ at $p = 2, 5, 10$; Ward
+$0.073$, $0.078$ and $0.064$) and the floor grows in the same way, so much of
 the accumulation is resampling noise summed over coordinates; the
 per-coordinate excess added by synthesis increases only mildly with $p$
-($k$-means $0.008$, $0.011$ and $0.014$; Ward $0.005$, $0.011$ and $0.015$).
+($k$-means $0.009$, $0.011$ and $0.014$; Ward $0.005$, $0.011$ and $0.015$).
 
 Group balance is better preserved on Normal than on Gamma data (Supplementary
-Fig.~S3b; $\Delta G$ $0.028$ versus $0.033$ for $k$-means, $0.057$ versus
-$0.065$ for Ward). $k$-means yields lower $\Delta G$ than Ward (in 137 of 144
-scenarios; $0.030$ versus $0.061$), but the floor shows the same ordering
-($0.022$ versus $0.053$): with equal planted group sizes, the cluster sizes of
+Fig.~S3b; $\Delta G$ $0.028$ versus $0.034$ for $k$-means, $0.055$ versus
+$0.064$ for Ward). $k$-means yields lower $\Delta G$ than Ward (in 138 of 144
+scenarios; $0.031$ versus $0.060$), but the floor shows the same ordering
+($0.022$ versus $0.052$): with equal planted group sizes, the cluster sizes of
 a $k$-means partition fluctuate less under resampling, and hence under
 synthesis, consistent with the tendency of the $k$-means criterion to produce
 clusters of similar size \citep{xiong2009}. Whether $k$-means would understate
@@ -974,29 +974,29 @@ distribution and separation under both references, each shown with its
 reference on data without synthesis. Against the planted number of groups
 (panels a and b), the two families show similar recovery while the groups
 overlap and diverge at intermediate separation: at $\sigma = 6$, $k$-means
-recovers the planted count $86.2\%$ of the time for Normal data but only
-$75.4\%$ for Gamma data (Ward: $84.5\%$ versus $73.1\%$). Almost all of this
+recovers the planted count $88.1\%$ of the time for Normal data but only
+$75.1\%$ for Gamma data (Ward: $86.3\%$ versus $73.9\%$). Almost all of this
 gap, however, is already present in the original data, where the planted
-count is recovered in $90.0\%$ versus $81.1\%$ of datasets ($k$-means; Ward
-$91.1\%$ versus $80.0\%$). It therefore reflects mainly how difficult skewed
+count is recovered in $90.0\%$ versus $78.9\%$ of datasets ($k$-means; Ward
+$90.0\%$ versus $82.2\%$). It therefore reflects mainly how difficult skewed
 groups are to cluster, not what synthesis does to them.
 
 Against the original data (panels c and d), the Gamma penalty is concentrated
 where the groups overlap and is much larger for Ward. At $\sigma = 0.1$,
-Ward's agreement is $0.782$ for Normal but only $0.543$ for Gamma data, and at
-$\sigma = 2$ it is $0.873$ versus $0.601$; the corresponding values for
-$k$-means are $0.665$ versus $0.714$ and $0.879$ versus $0.670$. At
-$\sigma = 6$ the gap narrows ($k$-means $0.947$ versus $0.893$; Ward $0.924$
-versus $0.839$), and at $\sigma = 10$ a small gap remains for Ward ($0.982$
-versus $0.966$; $k$-means $0.983$ versus $0.977$). The bootstrap null shows
+Ward's agreement is $0.786$ for Normal but only $0.549$ for Gamma data, and at
+$\sigma = 2$ it is $0.839$ versus $0.592$; the corresponding values for
+$k$-means are $0.669$ versus $0.720$ and $0.868$ versus $0.677$. At
+$\sigma = 6$ the gap narrows ($k$-means $0.973$ versus $0.885$; Ward $0.957$
+versus $0.824$), and at $\sigma = 10$ a small gap remains for Ward ($0.980$
+versus $0.967$; $k$-means $0.980$ versus $0.977$). The bootstrap null shows
 where this penalty comes from. For Ward, the null already contains it:
-$\mathrm{AG}_0$ is $0.527$ for Gamma and $0.807$ for Normal data at
+$\mathrm{AG}_0$ is $0.548$ for Gamma and $0.816$ for Normal data at
 $\sigma = 0.1$, so the low agreement of Ward on skewed, overlapping data is an
 instability of its silhouette estimate that synthesis inherits, and the
-Gamma excess is small at every separation (between $-0.047$ and $+0.015$). For $k$-means the null on Gamma data is much higher than for Ward ($0.787$ versus
-$0.527$ at $\sigma = 0.1$ and $0.762$ versus $0.645$ at $\sigma = 2$), and the loss added by synthesis is largest exactly there ($-0.073$ and $-0.092$), mostly through the extra resampling ($-0.068$ and $-0.074$) rather than the trees ($-0.005$ and $-0.018$).
+Gamma excess is small at every separation (between $-0.055$ and $+0.001$). For $k$-means the null on Gamma data is much higher than for Ward ($0.786$ versus
+$0.548$ at $\sigma = 0.1$ and $0.757$ versus $0.629$ at $\sigma = 2$), and the loss added by synthesis is largest exactly there ($-0.066$ and $-0.080$), mostly through the extra resampling ($-0.062$ and $-0.077$) rather than the trees ($-0.004$ and $-0.003$).
 
-This addresses the first objective. Synthesis lowers agreement on the number of groups below the bootstrap null on both families (excess on Normal data $-0.035$ for $k$-means and $-0.021$ for Ward). For $k$-means the loss is larger on Gamma data ($-0.054$), most markedly when groups overlap; for Ward it is about the same on both families ($-0.022$ on Gamma data). For $k$-means the extra resampling lowers agreement on both families ($-0.029$ on Normal and $-0.048$ on Gamma data), and the trees add a small further loss on both ($-0.006$ and $-0.007$). The larger Gamma penalty seen for Ward in the raw agreement is mainly the instability of its estimate on skewed, overlapping data rather than a larger effect of synthesis.
+This addresses the first objective. Synthesis lowers agreement on the number of groups below the bootstrap null on both families (excess on Normal data $-0.033$ for $k$-means and $-0.017$ for Ward). For $k$-means the loss is larger on Gamma data ($-0.054$), most markedly when groups overlap; for Ward it is about the same on both families ($-0.025$ on Gamma data). For $k$-means the extra resampling lowers agreement on both families ($-0.030$ on Normal and $-0.049$ on Gamma data), and the trees add a small further loss on both ($-0.003$ and $-0.005$). The larger Gamma penalty seen for Ward in the raw agreement is mainly the instability of its estimate on skewed, overlapping data rather than a larger effect of synthesis.
 
 \begin{figure}[t]
 \centering
@@ -1019,48 +1019,48 @@ This addresses the first objective. Synthesis lowers agreement on the number of 
 
 Whether the two methods differ in robustness to synthetic distortion was the
 third objective, and the answer depends on the reference. Against the planted
-number of groups the two are indistinguishable: overall recovery is $0.576$
+number of groups the two are indistinguishable: overall recovery is $0.575$
 for $k$-means and $0.579$ for Ward, a paired Wilcoxon signed-rank test across
-the 144 scenario-level means finds no significant difference ($W = 3532.5$,
-$p = 0.798$), and the two algorithms reach the same outcome in $91.9\%$ of
+the 144 scenario-level means finds no significant difference ($W = 3339.5$,
+$p = 0.761$), and the two algorithms reach the same outcome in $91.8\%$ of
 individual evaluations.
 
 Against the original data, $k$-means reproduces the number of groups more
-often than Ward: overall agreement is $0.841$ versus $0.814$, $k$-means is
-higher in 91 of the 144 scenarios (29 lower, 24 ties), and the paired test is
-significant ($W = 1968$, $p = 1.3 \times 10^{-5}$). For an analyst who will
+often than Ward: overall agreement is $0.844$ versus $0.811$, $k$-means is
+higher in 90 of the 144 scenarios (28 lower, 26 ties), and the paired test is
+significant ($W = 1802.5$, $p = 4.5 \times 10^{-6}$). For an analyst who will
 cluster a synthetic release, this is the practically relevant comparison, and
-it is not uniform. The advantage of $k$-means arises on Gamma data ($0.814$
-versus $0.737$; higher in 60 of 72 scenarios, $p = 4.1 \times 10^{-7}$),
-where it is significant at every separation: $\sigma = 0.1$ ($0.714$ versus $0.543$,
-$p = 0.004$), $\sigma = 2$ ($0.670$ versus $0.601$, $p = 0.038$),
-$\sigma = 6$ ($0.893$ versus $0.839$, $p = 0.001$) and
-$\sigma = 10$ ($0.977$ versus $0.966$, $p = 0.013$). On Normal data there is no difference
-($0.869$ versus $0.890$, $p = 0.592$), and in the most overlapping Normal
-scenarios Ward is numerically higher ($0.782$ versus $0.665$ at
+it is not uniform. The advantage of $k$-means arises on Gamma data ($0.815$
+versus $0.733$; higher in 58 of 72 scenarios, $p = 1.0 \times 10^{-7}$),
+where it is significant at every separation: $\sigma = 0.1$ ($0.720$ versus $0.549$,
+$p = 0.002$), $\sigma = 2$ ($0.677$ versus $0.592$, $p = 0.0025$),
+$\sigma = 6$ ($0.885$ versus $0.824$, $p = 0.001$) and
+$\sigma = 10$ ($0.977$ versus $0.967$, $p = 0.019$). On Normal data there is no difference
+($0.872$ versus $0.890$, $p = 0.403$), and in the most overlapping Normal
+scenarios Ward is numerically higher ($0.786$ versus $0.669$ at
 $\sigma = 0.1$; $p = 0.136$). The conclusion is unchanged under the capped
 candidate range (Supplementary Section~S3).
 
 The bootstrap null shows why. The same advantage is already present without
-synthesis: $\mathrm{AG}_0$ is $0.886$ for $k$-means against $0.835$ for Ward
-($W = 928$, $p = 1.8 \times 10^{-5}$), and $0.868$ against $0.759$ on Gamma
-data ($p = 5.6 \times 10^{-7}$), while on Normal data the nulls do not differ
-($0.904$ versus $0.912$, $p = 0.629$). The silhouette-based estimate of $k$ is
+synthesis: $\mathrm{AG}_0$ is $0.887$ for $k$-means against $0.833$ for Ward
+($W = 996.5$, $p = 8.6 \times 10^{-6}$), and $0.869$ against $0.758$ on Gamma
+data ($p = 7.2 \times 10^{-8}$), while on Normal data the nulls do not differ
+($0.905$ versus $0.907$, $p = 0.781$). The silhouette-based estimate of $k$ is
 more stable under resampling for $k$-means, particularly on skewed data, and
 synthesis inherits that stability. Beyond resampling, $k$-means loses
-more agreement than Ward (difference in excess $-0.023$, $W = 2447$,
-$p = 0.002$). The difference is largest on Gamma data ($-0.032$, $p = 0.009$; concentrated at
-$\sigma = 0.1$, $-0.088$, and $\sigma = 2$, $-0.048$) and smaller and not significant on Normal data ($-0.014$, $p = 0.079$). A replication with $n = 50$
-original datasets per scenario confirms the difference ($-0.019$, $p = 2.1 \times 10^{-4}$)
+more agreement than Ward (difference in excess $-0.022$, $W = 2530.5$,
+$p = 0.008$). The difference is largest on Gamma data ($-0.028$, $p = 0.02$; concentrated at
+$\sigma = 0.1$, $-0.067$, and $\sigma = 2$, $-0.042$) and smaller and not significant on Normal data ($-0.016$, $p = 0.16$). A replication with $n = 50$
+original datasets per scenario confirms the difference ($-0.021$, $p = 3.9 \times 10^{-5}$)
 and makes it significant on Normal data as well ($p = 0.001$; Supplementary Section~S12). The higher agreement of $k$-means on
 synthetic data thus reflects the greater stability of its $\hat{k}$, not smaller damage from synthesis, and the same holds for the geometric metrics
 (Section~\ref{sec:geometry}).
 
 As a complementary check on internal cohesion, the difference in mean
 silhouette width between synthetic and original partitions at the planted $k$
-is small and centred near zero at every separation (largest $0.0131$ in
+is small and centred near zero at every separation (largest $0.0137$ in
 absolute value, for Ward at $\sigma = 0.1$). The absolute levels are nearly
-identical ($k$-means $0.397$ versus $0.397$; Ward $0.376$ versus $0.377$),
+identical ($k$-means $0.396$ versus $0.397$; Ward $0.376$ versus $0.377$),
 suggesting that the apparent clustering quality is similar before and after
 synthesis. This is reassuring, but it also means that silhouette alone would
 fail to flag the geometric distortions the other metrics detect, an
@@ -1177,12 +1177,12 @@ Ward's hierarchical clustering across a 144-scenario factorial design and
 resample of the same original data. Four findings emerge.
 
 First, separation dominates agreement in the number of groups. Agreement with
-the original data rises from $0.690$ ($k$-means) and $0.662$ (Ward) when the
-groups overlap to $0.980$ and $0.974$ when they are well separated, and
-recovery of the planted count rises from $0.247$ and $0.280$ to $0.952$ and
-$0.949$. The number
-of groups strongly affects recovery of the planted count ($0.823$ at $k = 2$
-against $0.468$ and $0.436$ at $k = 3$ and $4$, for $k$-means) but has little
+the original data rises from $0.694$ ($k$-means) and $0.667$ (Ward) when the
+groups overlap to $0.978$ and $0.973$ when they are well separated, and
+recovery of the planted count rises from $0.247$ and $0.280$ to $0.941$ and
+$0.940$. The number
+of groups strongly affects recovery of the planted count ($0.799$ at $k = 2$
+against $0.479$ and $0.446$ at $k = 3$ and $4$, for $k$-means) but has little
 effect on agreement between original and synthetic estimates. Most of the
 effect of $k$ is a property of the clustering problem that synthesis
 reproduces rather than a distortion that synthesis introduces. Where groups
@@ -1192,12 +1192,12 @@ there is close to automatic.
 
 Second, for a researcher who clusters a synthetic release, $k$-means
 reproduces the number of groups found in the original data more often than
-Ward's linkage ($0.841$ versus $0.814$). This happens on skewed Gamma data
-($0.814$ versus $0.737$), at every separation, and not on
-Normal data ($0.869$ versus $0.890$). The bootstrap null shows that this
+Ward's linkage ($0.844$ versus $0.811$). This happens on skewed Gamma data
+($0.815$ versus $0.733$), at every separation, and not on
+Normal data ($0.872$ versus $0.890$). The bootstrap null shows that this
 advantage reflects the greater stability of the $k$-means estimate of $k$
-under resampling ($\mathrm{AG}_0$ $0.886$ versus $0.835$), not smaller damage from synthesis: the agreement lost to synthesis beyond resampling is small for
-both methods ($0.045$ and $0.022$) and larger for $k$-means, a
+under resampling ($\mathrm{AG}_0$ $0.887$ versus $0.833$), not smaller damage from synthesis: the agreement lost to synthesis beyond resampling is small for
+both methods ($0.043$ and $0.021$) and larger for $k$-means, a
 difference confirmed by the replication with $n = 50$ (Supplementary
 Section~S12) and by partition-level agreement (Section~\ref{sec:geometry}). The geometry tells the same story. $k$-means shows lower centroid,
 dispersion and cluster-size distortion on synthetic data, but most of each
@@ -1206,7 +1206,7 @@ algorithm matters more for the fidelity of a synthetic-data analysis than
 accuracy against a ground truth would suggest, and that the reason is the
 stability of the estimator rather than the generator.
 
-Third, CART synthesis is not utility-neutral, but on average the trees are the smaller part of its cost. Proper synthesis adds a positive excess over the resampling floor to every geometric metric in almost every scenario. On average over the 144 scenarios, the extra resampling accounts for $67$--$75\%$ of the MCD excess and $49$--$62\%$ of the MVD excess; for Ward's MVD the two parts are about equal, and the shares vary between scenarios. With the non-proper default of \texttt{synthpop}, the excess would be only the part due to the trees. The contribution of the trees is positive in $89$ to $117$ of the 144 scenarios, depending on the geometric metric and algorithm. They cost little agreement in the number of groups: a small loss for $k$-means ($-0.006$) and none for Ward. After synthesis the count agreement falls below the bootstrap null on both families, by $0.035$ and $0.021$ on Normal data; on skewed Gamma data it falls further for $k$-means, most when groups overlap. There the trees visibly harden smooth density gradients into axis-aligned blocks, but this does not make their part of the distortion consistently larger: their part of both the dispersion and the centroid distortion is smaller than on Normal data for both methods. In relative terms synthesis changes within-cluster dispersion by about $3.3$ percentage points beyond resampling, more at high than at low separation.
+Third, CART synthesis is not utility-neutral, but on average the trees are the smaller part of its cost. Proper synthesis adds a positive excess over the resampling floor to every geometric metric in almost every scenario. On average over the 144 scenarios, the extra resampling accounts for $65$--$74\%$ of the MCD excess and $48$--$62\%$ of the MVD excess; for Ward's MVD the two parts are about equal, and the shares vary between scenarios. With the non-proper default of \texttt{synthpop}, the excess would be only the part due to the trees. The contribution of the trees is positive in $90$ to $115$ of the 144 scenarios, depending on the geometric metric and algorithm. They cost little agreement in the number of groups: a small loss for $k$-means ($-0.006$) and none for Ward. After synthesis the count agreement falls below the bootstrap null on both families, by $0.033$ and $0.017$ on Normal data; on skewed Gamma data it falls further for $k$-means, most when groups overlap. There the trees visibly harden smooth density gradients into axis-aligned blocks, but this does not make their part of the distortion consistently larger: their part of both the dispersion and the centroid distortion is smaller than on Normal data for both methods. In relative terms synthesis changes within-cluster dispersion by about $3.4$ percentage points beyond resampling, more at high than at low separation.
 
 Fourth, and methodologically, neither an internal validity index nor raw
 agreement is a sufficient check. Mean silhouette width at the planted $k$ remains almost unchanged even where centroid and dispersion fidelity degrade. Checking only mean silhouette width at the planted number of groups can therefore miss geometric distortion, and may suggest that structure is intact in precisely the settings where this analysis shows it is not. Raw agreement, in turn, mixes
@@ -1379,7 +1379,7 @@ reshaping its geometry. Both algorithms recover well-separated structure
 reliably and struggle together when groups overlap. Where they diverge is in
 how often each reproduces, on synthetic data, the number of groups it would have
 found on the original data: $k$-means does so more often on skewed data, and not
-on Normal data, because its estimate is already more stable under bootstrap resampling, not because synthesis damages it less. Beyond a bootstrap resample, synthesis adds a small but systematic distortion to the location, dispersion and membership of the groups, despite little change in mean silhouette width at the planted number of groups. Across the 144 scenarios, the extra resampling of proper synthesis accounts for $67$--$75\%$ of the mean centroid excess and $49$--$62\%$ of the mean dispersion excess: it is the larger part except for Ward's dispersion, where the trees and the extra resampling contribute about equally.
+on Normal data, because its estimate is already more stable under bootstrap resampling, not because synthesis damages it less. Beyond a bootstrap resample, synthesis adds a small but systematic distortion to the location, dispersion and membership of the groups, despite little change in mean silhouette width at the planted number of groups. Across the 144 scenarios, the extra resampling of proper synthesis accounts for $65$--$74\%$ of the mean centroid excess and $48$--$62\%$ of the mean dispersion excess: it is the larger part except for Ward's dispersion, where the trees and the extra resampling contribute about equally.
 
 The comparison used here is not tied to the simulation. It requires only a
 reference partition obtained from the original data and a resampling null, both

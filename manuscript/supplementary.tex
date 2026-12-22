@@ -94,13 +94,13 @@ planted structure; it still contains the ordinary resampling instability of
 $\hat{k}$, which Section~\ref{sec:null} quantifies.
 
 The pattern confirms the expectation that at high separation the mass
-concentrates on the diagonal: exact agreement rises from $69.0\%$ at
-$\sigma = 0.1$ to $98.0\%$ at $\sigma = 10$ for $k$-means (Ward: $66.2\%$ to
-$97.4\%$). In the overlapping regime the off-diagonal mass is not symmetric.
+concentrates on the diagonal: exact agreement rises from $69.4\%$ at
+$\sigma = 0.1$ to $97.8\%$ at $\sigma = 10$ for $k$-means (Ward: $66.7\%$ to
+$97.3\%$). In the overlapping regime the off-diagonal mass is not symmetric.
 At $\sigma = 0.1$ the synthetic data yield a \emph{lower} estimate than the
-original in $14.3\%$ of $k$-means comparisons and a higher one in $16.8\%$; the largest
+original in $13.6\%$ of $k$-means comparisons and a higher one in $17.0\%$; the largest
 single off-diagonal cell is the original data supporting $\hat{k} \ge 5$ while
-the synthetic data support $\hat{k} = 2$ ($7.4\%$). That is, when the original
+the synthetic data support $\hat{k} = 2$ ($6.8\%$). That is, when the original
 data contain weak, diffuse structure that the silhouette criterion resolves
 into many small groups, CART synthesis tends to smooth it away into a single
 coarse split. The tendency disappears once the groups are genuinely separated.
@@ -110,7 +110,7 @@ display, but the agreement column is computed on unpooled values. Both data
 sources are searched over the fixed range $\hat{k} \in \{2,\dots,8\}$ used in
 the main article. Under the capped range $\{2,\dots,\min(k+3,8)\}$ of
 Section~\ref{sec:range}, agreement is higher in the overlapping regime
-($75.2\%$ and $68.4\%$ at $\sigma = 0.1$, $80.6\%$ and $76.2\%$ at
+($75.2\%$ and $69.7\%$ at $\sigma = 0.1$, $80.6\%$ and $73.8\%$ at
 $\sigma = 2$, for $k$-means and Ward respectively) and essentially unchanged at
 $\sigma \ge 6$, where the two conventions differ by at most $0.1$ percentage
 points.
@@ -140,11 +140,11 @@ criterion occasionally selects large values of $\hat{k}$, and leaves them
 essentially unchanged at $\sigma \ge 6$. The qualitative conclusions are
 unaffected: the two algorithms remain indistinguishable against the planted
 number of groups, $k$-means agrees more often with the original estimate, the
-advantage arises on Gamma data ($0.833$ versus $0.753$) and not on Normal data
-($0.896$ versus $0.898$), and it is matched by the bootstrap null ($0.903$
+advantage arises on Gamma data ($0.833$ versus $0.752$) and not on Normal data
+($0.900$ versus $0.898$), and it is matched by the bootstrap null ($0.905$
 versus $0.844$). Under the capped range, as under the fixed one, $k$-means
-loses more than Ward beyond the null ($-0.020$,
-$p = 0.006$). All Wilcoxon statistics in this material and in the main
+loses more than Ward beyond the null ($-0.019$,
+$p = 0.004$). All Wilcoxon statistics in this material and in the main
 article treat scenarios with exactly equal means as ties (differences are
 rounded to $10^{-12}$ before ranking, so that floating-point noise does not
 break genuine ties).
@@ -404,8 +404,8 @@ parallel stages therefore pin \texttt{OMP\_NUM\_THREADS},
 importing any numerical library, leaving parallelism entirely to the process
 pool. The effect is not marginal: on the reference machine, $18$ concurrent
 worker processes, each loading one original dataset ($p = 10$, $k = 4$) and
-running the silhouette scans of both algorithms, complete in $1.8$~s with
-threads pinned and $50.4$~s without, a factor of $28.4$
+running the silhouette scans of both algorithms, complete in $1.4$~s with
+threads pinned and $44.2$~s without, a factor of $31.0$
 (\texttt{checks/timing.py}; the times include interpreter
 start-up and data loading).
 
@@ -431,17 +431,17 @@ the loss of the units in flight.
          machine, $720$ independent units (all original datasets), BLAS pinned
          to one thread per worker: (a)~speed-up over serial execution,
          (b)~parallel efficiency. The dashed vertical line marks the 12
-         physical cores. Scaling is near-linear to $8$ workers ($7.1\times$,
-         $88\%$ efficiency) and peaks at $12$, the physical core count
-         ($9.1\times$, $76\%$). Beyond $12$, the extra workers share cores
-         with those already running, and throughput falls to $6.4\times$
-         ($35\%$) at $18$ workers and $5.2\times$ ($22\%$) at $24$.}
+         physical cores. Scaling is near-linear to $8$ workers ($6.7\times$,
+         $84\%$ efficiency) and peaks at $12$, the physical core count
+         ($8.4\times$, $70\%$). Beyond $12$, the extra workers share cores
+         with those already running, and throughput falls to $7.0\times$
+         ($39\%$) at $18$ workers and $4.9\times$ ($20\%$) at $24$.}
 \label{figS:scaling}
 \end{figure}
 
 Figure~\ref{figS:scaling} shows the measured strong-scaling curve.
-Throughput peaks at the $12$ physical cores ($9.1\times$ speed-up, $76\%$
-efficiency) and falls to $6.4\times$ at $18$ workers and $5.2\times$ at $24$.
+Throughput peaks at the $12$ physical cores ($8.4\times$ speed-up, $70\%$
+efficiency) and falls to $7.0\times$ at $18$ workers and $4.9\times$ at $24$.
 The main production run used $20$ workers (Table~\ref{tabS:cost}), past the peak.
 The benchmark ran on a shared desktop workstation that was busy just before it started, and only the numerical
 libraries were pinned to one thread per worker, so part of the fall past $12$ workers
@@ -482,7 +482,7 @@ $m$: a separate run of the same design at $m = 100$, on the same original datase
 with its own seeds, takes about an eighth of the time ($40$~min against $5.3$~h), and
 every marginal mean of Table~2 of the main article (under both candidate
 ranges) and every overall and marginal mean of MCD, MVD and $\Delta G$ differs
-from the $m = 1000$ value by at most $0.0046$, so the larger run buys precision
+from the $m = 1000$ value by at most $0.0043$, so the larger run buys precision
 rather than a change in any conclusion.
 
 \clearpage
@@ -519,11 +519,11 @@ original and synthetic records is needed \citep{dudoit2002,tibshirani2005}.
 $\mathrm{ARI}_0$ replaces the synthetic dataset by the $B = 30$ bootstrap
 resamples of the bootstrap null of the main article (same seeds). The self-transfer ARI is the ARI between the original partition and the transfer of that partition onto itself: it averages $1.000$ for $k$-means, whose partition is a nearest-centroid one, and $0.798$ for Ward. It is a reference, not an upper bound.
 
-Over the 144 scenarios (Table~\ref{tabS:ari}), ARI is $0.827$ for $k$-means and
-$0.664$ for Ward, below the bootstrap null ($0.861$ and $0.673$) by $0.034$ and
-$0.009$ (Wilcoxon signed-rank test over the scenario means, $p = 1.5\times 10^{-24}$ and
-$p = 5.5\times 10^{-14}$). The excess of $k$-means is larger than that of Ward
-($p = 4.1\times 10^{-16}$), on Normal and on Gamma data, and is concentrated at
+Over the 144 scenarios (Table~\ref{tabS:ari}), ARI is $0.825$ for $k$-means and
+$0.665$ for Ward, below the bootstrap null ($0.859$ and $0.673$) by $0.035$ and
+$0.009$ (Wilcoxon signed-rank test over the scenario means, $p = 1.1 \times 10^{-24}$ and
+$p = 1.6 \times 10^{-15}$). The excess of $k$-means is larger than that of Ward
+($p = 2.7 \times 10^{-18}$), on Normal and on Gamma data, and is concentrated at
 $\sigma \le 2$. The levels of the two methods are not directly comparable,
 because the self-transfer ARI of Ward is only $0.798$. Relative to each method's bootstrap null, synthesis lowers the transferred ARI more for $k$-means than for Ward, as it lowers count agreement more in the main article. Code:
 \texttt{analyze/06\_ari.py}.
@@ -581,11 +581,11 @@ the same code and software versions, in a separate working copy
 (\texttt{docs/RERUN\_n50\_m100.md}). Table~\ref{tabS:n50} compares the headline
 quantities.
 
-The direction of every conclusion of the main article that this replication covers is unchanged. The headline values agree to within about $0.02$ and the values per separation to within about $0.06$ (largest for Ward on Gamma data at $\sigma = 2$, $0.601$ versus $0.539$). The non-proper comparison of Section~\ref{secS:arms} and the transferred ARI were not repeated. The
+The direction of every conclusion of the main article that this replication covers is unchanged. The headline values agree to within about $0.02$ and the values per separation to within about $0.06$ (largest for Ward on Gamma data at $\sigma = 2$, $0.592$ versus $0.536$). The non-proper comparison of Section~\ref{secS:arms} and the transferred ARI were not repeated. The
 larger loss of $k$-means beyond its bootstrap null, which the main article
-reports with $p = 0.002$, has $p = 2.1 \times 10^{-4}$, and
+reports with $p = 0.008$, has $p = 3.9 \times 10^{-5}$, and
 now comes from both families (Gamma $-0.023$, $p = 0.033$; Normal $-0.015$, $p = 0.001$). Four comparisons that are not significant at $n = 5$ become significant at $n = 50$: that difference on Normal data ($p = 0.079$ at $n = 5$), agreement on Normal data at $\sigma = 6$ ($p = 0.116$ and $0.006$), and the $\Delta G$ and RVD excess ($p = 0.322$ and $0.0006$; $0.765$ and $0.022$). The $\Delta G$ excess is slightly larger for $k$-means at $n = 50$ ($0.0088$
-versus $0.0069$); the difference is small next to the excess
+versus $0.0071$); the difference is small next to the excess
 itself, so the two methods are nearly equal in this respect. On Normal data
 agreement itself still does not differ between the methods ($p = 0.079$). Code:
 \texttt{analyze/09\_tables.py}.

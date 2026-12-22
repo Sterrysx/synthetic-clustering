@@ -49,6 +49,6 @@ def test_n50_table_has_family_by_sigma_rows(tmp_path, monkeypatch):
     text = (tmp_path / "tabS_n50.tex").read_text()
     row = next(r for r in text.splitlines() if r.startswith(r"AG (Gamma, $\sigma = 2$)"))
     # k-means, Ward, p at n = 5, then at n = 50
-    assert row.split(" & ")[1:3] == ["0.670", "0.601"]
-    assert row.split(" & ")[4:6] == ["0.650", "0.539"]
+    assert row.split(" & ")[1:3] == ["0.677", "0.592"]
+    assert row.split(" & ")[4:6] == ["0.648", "0.536"]
     assert text.count(r"$\sigma =") == 8
