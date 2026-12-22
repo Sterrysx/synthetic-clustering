@@ -10,7 +10,7 @@ Run from `manuscript/`. The finished PDFs are copied to `manuscript/submission/`
 
 | command | output | what it is |
 |---|---|---|
-| `./build_submission.sh blind` | `submission/main_blind.pdf` | anonymised manuscript for review: referee layout (12 pt, double-spaced, single column, A4, 30 mm margins), JoC reference style, no author block, anonymous repository placeholder, identifying clause hidden, declarations pointing to the title page, empty PDF metadata |
+| `./build_submission.sh blind` | `submission/main_blind.pdf` | anonymised manuscript for review: referee layout (12 pt, double-spaced, single column, A4, 30 mm margins), JoC reference style, no author block, anonymous repository link, identifying clause hidden, declarations pointing to the title page, empty PDF metadata |
 | `./build_submission.sh suppblind` | `submission/supplementary_blind.pdf` | the supplementary material, same layout and anonymisation |
 | `./build_submission.sh title` | `submission/title_page.pdf` | separate, non-anonymous title page: five authors and affiliations, abstract, corresponding-author and Declarations placeholders (red `TO COMPLETE`) |
 | `./build_submission.sh named` | `submission/main_named.pdf`, `submission/supplementary_named.pdf` | named version in the normal sn-jnl layout, for circulating to the co-authors |
@@ -46,7 +46,8 @@ reason.
 - Author block: left untouched in `main.tex`; `blind.tex` swallows `\author`/`\affil` and prints
   "Author details removed for anonymous review".
 - Repository: `\repourl` prints `\realrepourl` (GitHub) or `\anonrepourl`
-  (`https://anonymous.4open.science/r/XXXX`, **placeholder until the mirror exists**).
+  (`https://anonymous.4open.science/r/synthetic-clustering-ADF6`). The mirror follows the
+  GitHub branch `review-anon`: the code and results without the manuscript sources.
 - `\blindhide{, to which we have direct access}` in Future work.
 - Declarations: `\blindalt{Given on the separate title page ...}{[To be completed ...]}` for
   Funding, Competing interests and Author contributions.
