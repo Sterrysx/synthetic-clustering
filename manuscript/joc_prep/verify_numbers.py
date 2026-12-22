@@ -589,7 +589,9 @@ def table_numbers(path):
         row = []
         for cell in l.split("\\\\")[0].split("&"):
             cell = cell.strip()
-            m2 = re.fullmatch(r"\$([+-])(\d+\.\d+)\$", cell)
+            # Signed values; 09_tables._signed writes a rounded zero as $0.000$ without a sign.
+            m2 = re.fullmatch(r"\$([+-]?)(\d+\.\d+)\$", cell)
+            if m2 and not m2.group(1) and m2.group(2) != "0.000": m2 = None  # $0.1$ is a level
             mc = re.fullmatch(r"\\multicolumn\{2\}\{c\}\{(.*)\}", cell)
             if mc: cell = mc.group(1)
             mt = re.search(r"([\d.]+)\\times10\^\{(-?\d+)\}", cell)
