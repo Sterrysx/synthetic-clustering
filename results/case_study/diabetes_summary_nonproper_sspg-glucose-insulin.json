@@ -3,7 +3,7 @@
   "n": 145,
   "m": 1000,
   "B": 1000,
-  "seconds": 2.3,
+  "seconds": 3.0,
   "share_synthetic_rows_identical_to_an_original_row": 0.00423448275862069,
   "class_sizes": {
     "normal": 76,

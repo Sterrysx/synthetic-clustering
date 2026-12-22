@@ -3,7 +3,7 @@
   "base_seed": 20260930,
   "proper": true,
   "n": 145,
-  "seconds": 7.14,
+  "seconds": 7.0964,
   "R": "R version 4.5.2 (2025-10-31)",
   "synthpop": "1.9.2",
   "rpart": "4.1.24",
