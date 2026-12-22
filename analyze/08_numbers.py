@@ -5,7 +5,8 @@ Usage:   .venv/bin/python -m analyze.08_numbers [all|bootstrap|ari|extra|split]
 Reads:   results/khat_fidelity_full.parquet, results/bootstrap_null.parquet,
          results/relative_metrics.parquet, results/ari_pairs.parquet,
          results/ari_boot.parquet, results/khat_fidelity_full_m100.parquet
-         (proper arm), and both arm folders for the cross-arm split.
+         and both bootstrap_summary.json files (main and n50_m100, proper extra only),
+         and both arm folders for the cross-arm split.
 Writes:  results/fullrange_summary.json, results/bootstrap_summary.json,
          results/ari_summary.json, results/v5_extra_numbers.json (proper arm),
          and results/arm_split.json (split stage, proper arm).
@@ -15,8 +16,9 @@ import itertools
 import json
 
 from .metrics import ALGOS
-from .design import (ARM, ARMS, BASE_SEED, FIDELITY_RESULTS, KEYS, N_DATASETS,
+from .design import (ARM, ARMS, BASE_SEED, FIDELITY_RESULTS, KEYS, N_DATASETS, N_SYN,
                      RESULTS_DIR, SCEN, main_arm_only, require, results_dir)
+from .design import BOOTSTRAP_B as ARI_B
 
 import numpy as np
 import pandas as pd
@@ -26,7 +28,6 @@ from statsmodels.stats.anova import anova_lm
 
 RANGES = ("full", "capped")
 FACTOR_ORDER = ["sep", "k", "p", "rho", "distribution"]
-ARI_B = 30
 SPLIT_METRICS = ("ag", "rr", "ari", "mcd", "mvd", "dgini", "rvd")
 
 FULLRANGE_DESC = (
@@ -59,7 +60,7 @@ ARI_DESC = (
     "         (agreement of two partitions, corrected for chance; 1 = the same partition).\n"
     "ARI does not depend on how the clusters are labelled. ARI0 is the same quantity\n"
     "with X_S replaced by a bootstrap resample of X_R. It uses the same resamples as\n"
-    "bootstrap_null.py (seed [20260929, s, r, b], b = 0..B-1). \"ceiling\" is the ARI\n"
+    f"bootstrap_null.py (seed [{BASE_SEED}, s, r, b], b = 0..B-1). \"ceiling\" is the ARI\n"
     "between L_R and the assignment of X_R to its own cluster means. It is 1 for\n"
     "k-means; for Ward it can be below 1, because a Ward cluster need not hold exactly\n"
     "the points nearest to its mean."
@@ -83,19 +84,26 @@ def _lvl(v):
 
 
 def _wil(x, y=None):
-    """Paired / one-sample Wilcoxon signed-rank (scipy default zero_method='wilcox')."""
+    """Paired / one-sample Wilcoxon signed-rank (scipy default zero_method='wilcox').
+
+    p_pratt includes zeros in ranking but omits their ranks from the signed sums.
+    Also report the paired t test and the SE of the mean difference.
+    """
     x = np.asarray(x, float)
     dl = x if y is None else x - np.asarray(y, float)
     # Round scenario-mean differences to 12 decimals so exact ties stay ties.
     dl = np.round(dl, 12)
     out = dict(n=int(dl.size), n_pos=int((dl > 0).sum()), n_neg=int((dl < 0).sum()),
                n_zero=int((dl == 0).sum()), mean_diff=float(dl.mean()),
-               median_diff=float(np.median(dl)))
+               median_diff=float(np.median(dl)),
+               se_diff=float(stats.sem(dl)) if dl.size > 1 else None)
     if out["n_pos"] + out["n_neg"] == 0:
-        out.update(W=None, p=None)
+        out.update(W=None, p=None, p_pratt=None, p_t=None)
     else:
         r = stats.wilcoxon(dl)
-        out.update(W=float(r.statistic), p=float(r.pvalue))
+        out.update(W=float(r.statistic), p=float(r.pvalue),
+                   p_pratt=float(stats.wilcoxon(dl, zero_method="pratt").pvalue),
+                   p_t=float(stats.ttest_1samp(dl, 0).pvalue) if out["se_diff"] else None)
     return out
 
 
@@ -152,7 +160,10 @@ def _orig_pair_baseline(d, r):
 
 
 def count_block(d, r):
-    """All count numbers of the manuscript for candidate range r."""
+    """All count numbers of the manuscript for candidate range r.
+
+    Include shared recovery outcomes and identical synthetic k-hat.
+    """
     df = d[KEYS].copy()
     for a in ALGOS:
         ks, kr = d[f"khat_syn_{a}_{r}"], d[f"khat_real_{a}_{r}"]
@@ -180,6 +191,7 @@ def count_block(d, r):
         "same_outcome_share": {
             "RR": float((df["rr_km"] == df["rr_hc"]).mean()),
             "AG": float((df["ag_km"] == df["ag_hc"]).mean()),
+            "khat": float((d[f"khat_syn_km_{r}"] == d[f"khat_syn_hc_{r}"]).mean()),
         },
         "eta2_main_effects": {c: _eta2(ds, c, False) for c in cols},
         "eta2_main_plus_2way": {c: _eta2(ds, c, True) for c in cols},
@@ -191,6 +203,7 @@ def count_block(d, r):
 
 
 def _count_null_tests(sc):
+    """Test matched counts and interactions, also reporting AG SE with cells held fixed."""
     subsets = {"all": sc, "normal": sc[sc.distribution == "normal"],
                "gamma": sc[sc.distribution == "gamma"]}
     for s_ in (0.1, 2, 6, 10):
@@ -206,11 +219,30 @@ def _count_null_tests(sc):
             "excess_km_vs_0": _wil(sub.ex_km),
             "excess_hc_vs_0": _wil(sub.ex_hc),
         }
+        # With design cells fixed, only replicate variation contributes to uncertainty.
+        tests[name]["AG_km_vs_AG_hc"]["se_fixed_cells"] = float(np.linalg.norm(sub.ag_se) / len(sub))
+    paired = sc.set_index(SCEN)
+    ag = (paired.ag_km - paired.ag_hc).unstack("distribution")
+    ex = (paired.ex_km - paired.ex_hc).unstack("distribution")
+    gamma = ag.gamma.unstack("sep")
+    tests["all"]["interactions"] = {
+        "AG_gamma_minus_normal": _wil(ag.gamma, ag.normal),
+        "excess_gamma_minus_normal": _wil(ex.gamma, ex.normal),
+        "AG_gamma_sep2_minus_others": _wil(gamma[2], gamma.drop(columns=2).mean(axis=1)),
+    }
     return tests
 
 
+def _boot_counts(bo, r):
+    """Use copy-free counts when available and keep the original run for comparison."""
+    old = f"khat_boot_{r}"
+    if old + "_copyfree" in bo:
+        return [("", old + "_copyfree"), ("_with_copies", old)]
+    return [("", old)]
+
+
 def summarize_item1(d, bo, ds_r):
-    """Bootstrap null for count agreement and Wilcoxon tests on scenario means."""
+    """Count nulls, excesses and tests by range, including the with-copies sensitivity."""
     first = d.groupby(KEYS).first().reset_index()
     chk = bo.merge(first[KEYS + [f"khat_real_{a}_{r}" for a in ALGOS for r in RANGES]],
                    on=KEYS)
@@ -219,33 +251,38 @@ def summarize_item1(d, bo, ds_r):
                              != chk[chk.algo == a][f"khat_real_{a}_{r}"]).sum() // B)
             for a in ALGOS for r in RANGES}
     item1 = {}
-    cols = ["ag_km", "ag0_km", "ex_km", "ag_hc", "ag0_hc", "ex_hc", "ex_diff",
-            "rr0_km", "rr0_hc"]
     for r in RANGES:
-        rows = []
-        for a in ALGOS:
-            ba = chk[chk.algo == a]
-            t = ba.assign(ag0=(ba[f"khat_boot_{r}"] == ba[f"khat_real_{a}_{r}"]).astype(float),
-                          rr0=(ba[f"khat_boot_{r}"] == ba["k"]).astype(float))
-            t = t.groupby(KEYS)[["ag0", "rr0"]].mean().rename(
-                columns={"ag0": f"ag0_{a}", "rr0": f"rr0_{a}"})
-            rows.append(t)
-        b1 = ds_r[r].set_index(KEYS)[[f"ag_{a}" for a in ALGOS] + [f"rr_{a}" for a in ALGOS]]
-        b1 = b1.join(rows[0]).join(rows[1]).reset_index()
-        for a in ALGOS:
-            b1[f"ex_{a}"] = b1[f"ag_{a}"] - b1[f"ag0_{a}"]
-        b1["ex_diff"] = b1["ex_km"] - b1["ex_hc"]
-        blk = {"overall": _by(b1, cols, None)}
-        for f in ("sep", "distribution", ("sep", "distribution"), "k", "p", "rho"):
-            blk["by_" + ("_x_".join(f) if isinstance(f, tuple) else f)] = _by(b1, cols, f)
-        sc = b1.groupby(SCEN)[cols].mean().reset_index()
-        blk["wilcoxon_144_scenario_means"] = _count_null_tests(sc)
-        item1[r] = blk
+        for suffix, khat in _boot_counts(chk, r):
+            item1[r + suffix] = _count_null_block(chk, ds_r[r], r, khat)
     return B, mism, item1
 
 
+def _count_null_block(chk, ds, r, khat):
+    """Summarize count floors, excesses and paired tests for one range and bootstrap column."""
+    cols = ["ag_km", "ag0_km", "ex_km", "ag_hc", "ag0_hc", "ex_hc", "ex_diff",
+            "rr0_km", "rr0_hc"]
+    b1 = ds.set_index(KEYS)
+    for a in ALGOS:
+        ba = chk[chk.algo == a]
+        t = ba.assign(ag0=(ba[khat] == ba[f"khat_real_{a}_{r}"]).astype(float),
+                      rr0=(ba[khat] == ba["k"]).astype(float))
+        b1 = b1.join(t.groupby(KEYS)[["ag0", "rr0"]].mean().add_suffix(f"_{a}"))
+        b1[f"ex_{a}"] = b1[f"ag_{a}"] - b1[f"ag0_{a}"]
+    b1 = b1.reset_index()
+    b1["ex_diff"] = b1["ex_km"] - b1["ex_hc"]
+    blk = {"overall": _by(b1, cols, None)}
+    for f in ("sep", "distribution", ("sep", "distribution"), "k", "p", "rho"):
+        blk["by_" + ("_x_".join(f) if isinstance(f, tuple) else f)] = _by(b1, cols, f)
+    b1["ag_diff"] = b1.ag_km - b1.ag_hc
+    cells = b1.groupby(SCEN)
+    sc = cells[cols].mean()
+    sc["ag_se"] = cells.ag_diff.sem()
+    blk["wilcoxon_144_scenario_means"] = _count_null_tests(sc.reset_index())
+    return blk
+
+
 def summarize_item2(d, fl):
-    """Observed, bootstrap floor and excess for MCD, MVD and Delta G."""
+    """Geometric floors and excesses, plus the share of draws with exactly zero Delta G."""
     mets = ["mcd", "mvd", "dgini"]
     obs = d.groupby(KEYS)[[f"{m}_{a}" for m in mets for a in ALGOS]].mean()
     g2 = obs.join(fl).reset_index()
@@ -256,6 +293,7 @@ def summarize_item2(d, fl):
     item2 = {"overall": _by(g2, cols2, None), "by_sep": _by(g2, cols2, "sep"),
              "by_distribution": _by(g2, cols2, "distribution"),
              "by_p": _by(g2, cols2, "p")}
+    item2["dgini_zero_share"] = {a: float((d[f"dgini_{a}"] == 0).mean()) for a in ALGOS}
     sc2 = g2.groupby(SCEN)[cols2].mean().reset_index()
     t2 = {}
     for m in mets:
@@ -299,7 +337,8 @@ def summarize_item3(d, rel, fl):
     return item3
 
 
-def _collapse_slice(sub_d, sub_s):
+def _collapse_slice(sub_d, sub_s, all_d):
+    """Report agreement outside collapse cells both within the slice and over all k."""
     return {
         "share_datasets_khatR2": float(sub_d.r2.mean()),
         "share_scenarios_collapse_cell": float(sub_s.cell.mean()),
@@ -309,6 +348,7 @@ def _collapse_slice(sub_d, sub_s):
         "share_of_720000_evals_in_strict_datasets": float(sub_d.strict.sum() / N_DATASETS),
         "AG_inside_collapse_cells": float(sub_d[sub_d.cell].ag.mean()) if sub_d.cell.any() else None,
         "AG_outside_collapse_cells": float(sub_d[~sub_d.cell].ag.mean()),
+        "AG_whole_complement": float(all_d.loc[~all_d.index.isin(sub_d.index[sub_d.cell]), "ag"].mean()),
         "by_sep": {_lvl(s_): {"khatR2": float(sub_d[sub_d.sep == s_].r2.mean()),
                               "cell": float(sub_s[sub_s.sep == s_].cell.mean()),
                               "strict": float(sub_d[sub_d.sep == s_].strict.mean())}
@@ -342,8 +382,8 @@ def summarize_item4(d):
             scn["cell"] = scn.r2 >= 0.9
             dd = dd.merge(scn[SCEN + ["cell"]], on=SCEN)
             blk[a] = {
-                "all_k": _collapse_slice(dd, scn),
-                "k>=3": _collapse_slice(dd[dd.k >= 3], scn[scn.k >= 3]),
+                "all_k": _collapse_slice(dd, scn, dd),
+                "k>=3": _collapse_slice(dd[dd.k >= 3], scn[scn.k >= 3], dd),
             }
         item4[r] = blk
     return item4
@@ -352,7 +392,7 @@ def summarize_item4(d):
 def summarize_bootstrap():
     """Write fullrange_summary.json and bootstrap_summary.json for the active arm."""
     d = pd.read_parquet(require(FIDELITY_RESULTS))
-    assert len(d) == 720_000, d.shape
+    assert len(d) == N_DATASETS * N_SYN, d.shape
     full = {"_description": FULLRANGE_DESC}
     ds_r = {}
     for r in RANGES:
@@ -380,8 +420,23 @@ def summarize_bootstrap():
 
 
 # ---- ARI summary -----------------------------------------------------------
+def _ari_excess(sc):
+    """Compare k-means to Ward for raw excess and excess relative to each ARI0."""
+    relative = {a: sc[f"ex_{a}"] / sc[f"ari0_{a}"] for a in ALGOS}
+    raw = sc.ex_km.mean() / sc.ex_hc.mean()
+    paired = _wil(relative["km"], relative["hc"])
+    nonzero = paired["n_neg"] + paired["n_pos"]
+    paired["p_sign"] = stats.binomtest(paired["n_neg"], nonzero).pvalue if nonzero else None
+    return {
+        "mean_of_scenario_ratios": relative["km"].mean() / relative["hc"].mean(),
+        "ratio_of_means": raw * sc.ari0_hc.mean() / sc.ari0_km.mean(),
+        "raw": raw,
+        "relative_km_vs_hc": paired,
+    }
+
+
 def summarize_ari():
-    """Write ari_summary.json from ari_pairs.parquet and ari_boot.parquet."""
+    """Write ARI summaries including self-transfer failures and relative excess tests."""
     P = pd.read_parquet(require(RESULTS_DIR / "ari_pairs.parquet"))
     Q = pd.read_parquet(require(RESULTS_DIR / "ari_boot.parquet"))
     ds = (P.groupby(KEYS)[["ari_km", "ari_hc"]].mean()
@@ -392,6 +447,9 @@ def summarize_ari():
     cols = [f"{x}_{a}" for x in ("ari", "ari0", "ex", "ceiling") for a in ALGOS]
     out = {"_description": ARI_DESC, "n_pairs": int(len(P)), "n_boot": int(len(Q)),
            "B": ARI_B, "overall": sc[cols].mean().to_dict()}
+    out["self_transfer_km"] = dict(n=len(ds), n_below_one=int((ds.ceiling_km < 1).sum()),
+                                   minimum=float(ds.ceiling_km.min()))
+    out["excess_km_over_hc"] = _ari_excess(sc)
     for f in ("distribution", "sep", "k", "p", "rho"):
         out[f"by_{f}"] = {str(g): v[cols].mean().to_dict() for g, v in sc.groupby(f)}
     out["by_sep_x_distribution"] = {f"{g[0]},{g[1]}": v[cols].mean().to_dict()
@@ -447,7 +505,18 @@ def _extra_pairs(ds):
 
 
 def _extra_m100_diff(d):
+    """Compare the separate m = 100 run, and draws 1-100 of the main run, with all marginal means.
+
+    PRE: d is the main run; khat_fidelity_full_m100.parquet holds 100 draws per original dataset,
+    synthesised from the same originals. POST: max |difference| of the overall and single-factor
+    means, under "_separate_run" (Supplement S8) and "_first100_draws".
+    """
     b = pd.read_parquet(require(RESULTS_DIR / "khat_fidelity_full_m100.parquet"))
+    counts = b.groupby(KEYS).syn_idx.nunique()
+    assert len(counts) == N_DATASETS and counts.eq(100).all() and len(b) == 100 * N_DATASETS
+    real = [c for c in d.columns if c.startswith(("khat_real_", "sil_real_"))]
+    pair = d.groupby(KEYS)[real].first().join(b.groupby(KEYS)[real].first(), rsuffix="_b")
+    assert all((pair[c] == pair[c + "_b"]).all() for c in real), "m = 100 run has other originals"
     for dd in (d, b):
         for rng in RANGES:
             for a in ALGOS:
@@ -455,14 +524,35 @@ def _extra_m100_diff(d):
                 dd[f"ag_{a}_{rng}"] = (dd[f"khat_syn_{a}_{rng}"] == dd[f"khat_real_{a}_{rng}"]).astype(float)
     cols = [c for c in d.columns if c.startswith(("rr_", "ag_"))] + \
         [f"{m}_{a}" for m in ("mcd", "mvd", "dgini") for a in ALGOS]
-    diffs = [float((d[cols].mean() - b[cols].mean()).abs().max())]
-    for fac in FACTOR_ORDER:
-        diffs.append(float((d.groupby(fac)[cols].mean() - b.groupby(fac)[cols].mean()).abs().max().max()))
-    return max(diffs), int(len(b))
+    first = d[d.syn_idx.between(1, 100)]
+    counts = first.groupby(KEYS).syn_idx.nunique()
+    assert len(counts) == N_DATASETS and counts.eq(100).all() and len(first) == 100 * N_DATASETS
+    key = "m100_vs_m1000_max_abs_diff_marginal_means"
+    out = {"m100_rows": len(b)}
+    for suffix, sample in (("_separate_run", b), ("_first100_draws", first)):
+        diffs = [(d[cols].mean() - sample[cols].mean()).abs().max()]
+        for fac in FACTOR_ORDER:
+            diff = d.groupby(fac)[cols].mean() - sample.groupby(fac)[cols].mean()
+            diffs.append(diff.abs().max().max())
+        out[key + suffix] = float(max(diffs))
+    return out
+
+
+def _gamma_sep2():
+    """Pair the Gamma AG tests at sep 2 from the n=5 and n=50 bootstrap summaries."""
+    paired = {}
+    for n, folder in (("n5", RESULTS_DIR), ("n50", RESULTS_DIR / "n50_m100")):
+        summary = json.loads(require(folder / "bootstrap_summary.json").read_text())
+        tests = summary["item1_count_null"]["full"]["wilcoxon_144_scenario_means"]
+        paired[n] = tests["sep=2,gamma"]["AG_km_vs_AG_hc"]
+    return paired
 
 
 def summarize_extra():
-    """Write v5_extra_numbers.json after cross-checking against fullrange_summary.json."""
+    """Write sensitivity checks including first-100 and stored-run marginal bounds.
+
+    Include Gamma AG at sep 2 for n=5 and n=50 in v5_extra_numbers.json.
+    """
     main_arm_only("08_numbers extra")
     d = pd.read_parquet(require(FIDELITY_RESULTS))
     ds = d.groupby(SCEN + ["rep"]).agg(
@@ -471,6 +561,7 @@ def summarize_extra():
     ).reset_index()
     lo, hi = ds[ds.sep <= 2], d[d.sep >= 6]
     out = {
+        "gamma_sep2_AG_km_vs_hc": _gamma_sep2(),
         "sep_le2_share_khatR2_by_rho_full": {
             f"rho={r:g}": {a: float((g[f"khR_{a}"] == 2).mean()) for a in ALGOS}
             for r, g in lo.groupby("rho")},
@@ -487,9 +578,7 @@ def summarize_extra():
             f"k={k},sep={s:g}": {a: float((g[f"khat_syn_{a}_full"] == g.k).mean()) for a in ALGOS}
             for (k, s), g in d.groupby(["k", "sep"])},
     }
-    max_diff, m100_rows = _extra_m100_diff(d)
-    out["m100_vs_m1000_max_abs_diff_marginal_means"] = max_diff
-    out["m100_rows"] = m100_rows
+    out.update(_extra_m100_diff(d))
     out["n_pairs"] = int(len(d))
 
     fr = json.loads(require(RESULTS_DIR / "fullrange_summary.json").read_text())
@@ -508,8 +597,14 @@ def summarize_extra():
 
 
 # ---- three-way arm decomposition (proper arm) ------------------------------
+def _draw_means(draws, cols, keys=KEYS):
+    """Keep the Monte Carlo variance of each dataset mean for the tree contrast."""
+    groups = draws.groupby(keys)[cols]
+    return groups.mean().join(groups.sem().pow(2).add_prefix("mcvar_"))
+
+
 def arm_means(arm):
-    """Dataset means (720 rows) of every metric for one synthesis arm."""
+    """Dataset means and Monte Carlo variances for one synthesis arm."""
     R = results_dir(arm)
     d = pd.read_parquet(require(R / "khat_fidelity_full.parquet"))
     for a in ALGOS:
@@ -517,54 +612,101 @@ def arm_means(arm):
         d[f"rr_{a}"] = (d[f"khat_syn_{a}_full"] == d["k"]).astype(float)
     cols = [f"{m}_{a}" for m in ("ag", "rr", "mcd", "mvd", "dgini") for a in ALGOS]
     cols += [f"khat_real_{a}_full" for a in ALGOS]
-    out = d.groupby(KEYS)[cols].mean().reset_index()
+    out = _draw_means(d, cols).reset_index()
     for name, m in (("relative_metrics", "rvd"), ("ari_pairs", "ari")):
         t = pd.read_parquet(require(R / f"{name}.parquet"))
         assert len(t) == len(d), (arm, name, len(t), len(d))
-        out = out.merge(t.groupby(KEYS)[[f"{m}_{a}" for a in ALGOS]].mean().reset_index(),
+        out = out.merge(_draw_means(t, [f"{m}_{a}" for a in ALGOS]).reset_index(),
                         on=KEYS, validate="one_to_one")
     draws = d.groupby(KEYS).size()
-    assert len(out) == 720 and draws.nunique() == 1, (arm, len(out), draws.unique())
+    assert len(out) == N_DATASETS and draws.nunique() == 1, (arm, len(out), draws.unique())
     return out.sort_values(KEYS).reset_index(drop=True), int(draws.iloc[0])
 
 
 def floor_means():
-    """Dataset means of the bootstrap floor in the proper arm."""
+    """Bootstrap means and Monte Carlo variances, retaining both count floors if present."""
     R = results_dir("proper")
     bo = pd.read_parquet(require(R / "bootstrap_null.parquet"))
-    bo["ag"] = (bo.khat_boot_full == bo.khat_real_full).astype(float)
-    bo["rr"] = (bo.khat_boot_full == bo.k).astype(float)
-    fl = bo.pivot_table(index=KEYS, columns="algo", aggfunc="mean",
-                        values=["ag", "rr", "mcd", "mvd", "dgini", "rvd", "khat_real_full"])
+    cols = ["mcd", "mvd", "dgini", "rvd", "khat_real_full"]
+    for suffix, khat in _boot_counts(bo, "full"):
+        bo["ag" + suffix] = (bo[khat] == bo.khat_real_full).astype(float)
+        bo["rr" + suffix] = (bo[khat] == bo.k).astype(float)
+        cols.extend(["ag" + suffix, "rr" + suffix])
+    fl = _draw_means(bo, cols, KEYS + ["algo"]).unstack("algo")
     fl.columns = [f"khat_real_{a}_full" if m == "khat_real_full" else f"{m}_{a}"
                   for m, a in fl.columns]
-    ab = pd.read_parquet(require(R / "ari_boot.parquet")).groupby(KEYS)[[f"ari0_{a}" for a in ALGOS]].mean()
+    ab = _draw_means(pd.read_parquet(require(R / "ari_boot.parquet")), [f"ari0_{a}" for a in ALGOS])
     fl = fl.reset_index().merge(ab.rename(columns=lambda c: c.replace("ari0", "ari")).reset_index(),
                                 on=KEYS, validate="one_to_one")
-    assert len(fl) == 720, len(fl)
+    assert len(fl) == N_DATASETS, len(fl)
     return fl.sort_values(KEYS).reset_index(drop=True)
 
 
+def _shares(floor, nonproper, proper):
+    """Split the proper mean and its excess using ratios of means."""
+    tree, resampling, excess = nonproper - floor, proper - nonproper, proper - floor
+    return dict(floor=floor / proper if proper else None,
+                tree=tree / proper if proper else None,
+                resampling=resampling / proper if proper else None,
+                tree_of_excess=tree / excess if excess else None,
+                resampling_of_excess=resampling / excess if excess else None)
+
+
+def _split_method(t):
+    """Return levels, shares and paired scenario contrasts for one method."""
+    assert not t[["B", "NP", "P", "mcvar"]].isna().any().any()
+    cells = t.groupby(SCEN)
+    sc = cells[["B", "NP", "P"]].mean()
+    # Independent draws within each dataset, then equal weights across replicates.
+    se = np.sqrt(cells.mcvar.sum()) / cells.size()
+    tree = _wil(sc.NP, sc.B)
+    tree["n_below_minus_2_mcse"] = int(((sc.NP - sc.B) < -2 * se).sum())
+    floor, nonproper, proper = float(t.B.mean()), float(t.NP.mean()), float(t.P.mean())
+    e = dict(floor=floor, nonproper=nonproper, proper=proper,
+             tree=tree, resampling=_wil(sc.P, sc.NP), total=_wil(sc.P, sc.B),
+             shares=_shares(floor, nonproper, proper))
+    # Levels and shares per stratum; the paper reports by separation and by distribution.
+    for name, by in (("by_sep", ["sep"]), ("by_distribution", ["distribution"]),
+                     ("by_sep_x_distribution", ["sep", "distribution"])):
+        e[name] = {",".join(_lvl(x) for x in (key if isinstance(key, tuple) else (key,))): _levels(g)
+                   for key, g in t.groupby(by if len(by) > 1 else by[0])}
+    return e, sc
+
+
+def _levels(g):
+    """Mean floor, non-proper and proper level of one stratum, with their shares."""
+    levels = {k: float(g[k].mean()) for k in ("B", "NP", "P")}
+    levels["shares"] = _shares(levels["B"], levels["NP"], levels["P"])
+    return levels
+
+
+def _between_methods(km, hc):
+    """Compare tree, extra resampling and total excess on the same scenario cells."""
+    gap = km - hc
+    return {"tree": _wil(gap.NP, gap.B), "resampling": _wil(gap.P, gap.NP),
+            "total": _wil(gap.P, gap.B),
+            "total_by_sep": {_lvl(s): _wil(g.P, g.B) for s, g in gap.groupby("sep")}}
+
+
 def compute_split(B, NP, P):
-    """Level means and three contrasts (tree, resampling, total), overall and by sep."""
+    """Split both methods and compare paired effects overall and by separation."""
     same = [f"khat_real_{a}_full" for a in ALGOS]
     for t in (NP, P):
         assert (t[KEYS].astype(str).values == B[KEYS].astype(str).values).all()
         assert (t[same].values == B[same].values).all(), "k-hat of the original data differs"
-    out = {}
-    for m in SPLIT_METRICS:
+    out = {"_km_vs_hc": {}}
+    metrics = [(m, "") for m in SPLIT_METRICS]
+    if "ag_with_copies_km" in B:
+        metrics.extend([("ag", "_with_copies"), ("rr", "_with_copies")])
+    for m, suffix in metrics:
+        scenarios = {}
         for a in ALGOS:
             c = f"{m}_{a}"
-            t = B[KEYS].assign(B=B[c], NP=NP[c], P=P[c])
-            assert not t[["B", "NP", "P"]].isna().any().any(), c
-            sc = t.groupby(SCEN)[["B", "NP", "P"]].mean().reset_index()
-            e = dict(floor=float(t.B.mean()), nonproper=float(t.NP.mean()),
-                     proper=float(t.P.mean()),
-                     tree=_wil(sc.NP, sc.B), resampling=_wil(sc.P, sc.NP),
-                     total=_wil(sc.P, sc.B))
-            e["by_sep"] = {_lvl(s): {k: float(g[k].mean()) for k in ("B", "NP", "P")}
-                           for s, g in t.groupby("sep")}
-            out[c] = e
+            base = f"{m}{suffix}_{a}"
+            t = B[KEYS].assign(B=B[base], NP=NP[c], P=P[c],
+                               mcvar=B["mcvar_" + base] + NP["mcvar_" + c])
+            out[c + suffix], scenarios[a] = _split_method(t)
+        out["_km_vs_hc"][m + suffix] = _between_methods(scenarios["km"], scenarios["hc"])
     return out
 
 
@@ -589,7 +731,7 @@ def anchor_split(S):
 
 
 def summarize_split():
-    """Write results/arm_split.json comparing bootstrap, non-proper and proper arms."""
+    """Write arm_split.json with component shares, negative counts and method tests."""
     main_arm_only("08_numbers split")
     (P, m_p), (NP, m_np) = (arm_means(a) for a in ARMS)
     S = compute_split(floor_means(), NP, P)

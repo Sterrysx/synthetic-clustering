@@ -1,9 +1,12 @@
 """Purpose: Run independent units and resume from complete Parquet shards.
 Usage: from analyze.checkpoint import ScenarioStore, run_stage, merge
-Reads: One shard per completed unit in results/.partial_<stage>/.
-Writes: Atomic checkpoints and merged tables in the selected results directory.
+Reads: config.json, stage sources, uv.lock and one shard per completed unit in results/.partial_<stage>/.
+Writes: A run manifest, atomic checkpoints and merged tables in the selected results directory.
 """
 import argparse
+import hashlib
+import inspect
+import json
 import os
 import shutil
 import time
@@ -13,7 +16,21 @@ from pathlib import Path
 
 import pandas as pd
 
-from .design import REPO, RESULTS_DIR, WORKERS, unit_list, unit_tag
+from .design import ARM, CONFIG, DATA_ROOT, REPO, RESULTS_DIR, WORKERS, unit_list, unit_tag
+
+
+def _manifest(worker):
+    """Identify the inputs, the code a stage runs and the locked package versions."""
+    stage = worker.func if isinstance(worker, partial) else worker
+    sources = [Path(inspect.getfile(stage)), Path(__file__), REPO / "analyze/design.py",
+               REPO / "analyze/metrics.py", REPO / "uv.lock"]
+    manifest = {
+        "config_sha256": hashlib.sha256(CONFIG.read_bytes()).hexdigest(),
+        "arm": ARM,
+        "data_dir": str((DATA_ROOT / "data").resolve()),
+        "source_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
+    }
+    return (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
 
 
 def write_table(frame, target):
@@ -29,6 +46,16 @@ class ScenarioStore:
     def __init__(self, results_dir, stage):
         self.dir = Path(results_dir) / f".partial_{stage}"
         self.dir.mkdir(parents=True, exist_ok=True)
+
+    def check_manifest(self, manifest):
+        """Write manifest.json only in an empty directory. Refuse unverified shards."""
+        path = self.dir / "manifest.json"
+        if not any(self.dir.iterdir()):
+            with path.open("xb") as file:
+                file.write(manifest)
+        elif not path.is_file() or path.read_bytes() != manifest:
+            raise SystemExit(f"Missing or mismatched checkpoint manifest. Delete {self.dir} "
+                             "or rerun with --restart.")
 
     def path(self, tag):
         return self.dir / f"{tag}.parquet"
@@ -97,7 +124,7 @@ def run_pool(fn, todo, workers, label):
 
 
 def run_stage(args, worker, *stores):
-    """Skip a unit only when each store has its shard. Leave limited runs unmerged."""
+    """Check all manifests before skipping saved units. Leave limited runs unmerged."""
     units = unit_list()
     if args.workers < 1 or args.limit < 0:
         raise SystemExit("--workers must be positive and --limit must be nonnegative")
@@ -107,14 +134,16 @@ def run_stage(args, worker, *stores):
         units = [units[i] for i in args.units]
     if args.limit:
         units = units[:args.limit]
+    manifest = _manifest(worker)
     for store in stores:
         if args.restart:
             store.discard()
             store.dir.mkdir()
+        store.check_manifest(manifest)
         store.clear_stale_temporaries()
     todo = [u for u in units if not all(store.has(unit_tag(*u[1:])) for store in stores)]
     label = stores[0].dir.name.removeprefix(".partial_")
-    print(f"[{label}] units={len(units)} todo={len(todo)}", flush=True)
+    print(f"[{label}] units={len(units)} todo={len(todo)} workers={args.workers}", flush=True)
     if todo:
         run_pool(partial(worker, *stores), todo, args.workers, label)
     return [] if args.limit else units

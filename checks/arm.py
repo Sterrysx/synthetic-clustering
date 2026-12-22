@@ -15,6 +15,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import analyze  # pins one thread per process before pandas loads
 import pandas as pd
 
 from analyze.design import (

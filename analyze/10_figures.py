@@ -11,8 +11,9 @@ Writes:  manuscript/figures/<name>.{pdf,png} for fig_normal, fig_gamma,
 import json
 
 from .metrics import fit
-from .design import (FIDELITY_RESULTS, FIGURES_DIR, ORIGINAL_DIR, REPO,
-                     RESULTS_DIR, SYNTHETIC_DIR, main_arm_only, require)
+from .design import (FIDELITY_RESULTS, FIGURES_DIR, ORIGINAL_DIR,
+                     RESULTS_DIR, SYNTHETIC_DIR, main_arm_only, require,
+                     results_dir)
 
 import matplotlib as mpl
 mpl.use("Agg")
@@ -33,7 +34,7 @@ SEPS = [0.1, 2, 6, 10]
 SCEN = ["sep", "p", "k", "rho", "distribution"]
 RANGE = "full"                    # primary candidate range {2,...,8}
 FIG_REP, FIG_DRAW = 1, 1          # replicate and synthetic draw shown in Figs 1-2
-CASE_DIR = REPO / "results" / "case_study"
+CASE_DIR = results_dir("proper") / "case_study"
 CASE_DRAW = 1
 
 
@@ -277,6 +278,7 @@ def fig_gini_mvd(rel, fl):
 # ---- Fig 5: distribution x separation --------------------------------------
 def fig_distribution(d, boot):
     """Rows: RR (with original recovery) and AG (with AG0). Columns: Normal / Gamma."""
+    khat = f"khat_boot_{RANGE}_copyfree" if f"khat_boot_{RANGE}_copyfree" in boot else f"khat_boot_{RANGE}"
     ds = d.groupby(SCEN + ["rep"]).first().reset_index()
     fig, axes = plt.subplots(2, 2, figsize=(WIDTH, 3.9), sharex=True, sharey="row")
     x = np.arange(len(SEPS))
@@ -292,7 +294,7 @@ def fig_distribution(d, boot):
                 else:
                     syn = (sub[f"khat_syn_{a}_{RANGE}"] == sub[f"khat_real_{a}_{RANGE}"]).groupby(sub.sep).mean()
                     ba = bsub[bsub.algo == a]
-                    ref = (ba[f"khat_boot_{RANGE}"] == ba[f"khat_real_{RANGE}"]).groupby(ba.sep).mean()
+                    ref = (ba[khat] == ba[f"khat_real_{RANGE}"]).groupby(ba.sep).mean()
                 ax.plot(x, syn.reindex(SEPS).values, "-o", color=col, lw=1.2, ms=3, zorder=3)
                 ax.plot(x, ref.reindex(SEPS).values, ":", color=col, lw=1.2, marker="o", ms=2.5,
                         mfc="white", zorder=3)
@@ -370,8 +372,7 @@ def fig_scaling_supp():
         ax.set_xlabel("Worker processes $P$")
         panel_letter(ax, "ab"[pi])
         despine(ax)
-    axes[0].text(12.6, 1.2, "12 physical cores", rotation=90, color=RED, fontsize=FS_SMALL,
-                 va="bottom", ha="left")
+    axes[0].text(12.6, 24, "12 physical\ncores", color=RED, fontsize=FS_SMALL, va="top", ha="left")
     fig.tight_layout(w_pad=1.0)
     save(fig, "figS_scaling")
 

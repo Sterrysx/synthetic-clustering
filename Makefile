@@ -33,7 +33,7 @@ ifneq ($(ARM),nonproper)
 $(error ARM must be proper or nonproper)
 endif
 ifneq ($(filter all simulate analyze manuscript,$(or $(MAKECMDGOALS),all)),)
-$(error Use make arm ARM=nonproper REFERENCE=DIR)
+$(error Use make arm ARM=nonproper [REFERENCE=DIR])
 endif
 endif
 ifneq ($(FROM),)
@@ -47,7 +47,7 @@ EARLIER := $(subst 05,05-boot 05-relative,$(wordlist 1,$(or $(FROM),0),$(NUMBERS
 .PHONY: all simulate analyze $(NUMBERS) 05-boot 05-relative manuscript help status watch
 .PHONY: setup original synthetic metrics figures check-same
 .PHONY: arm preflight boot-floor pilot ari-floor split case-table
-.PHONY: check check-full test verify convert-codec timing timing-full timing-threads diagnose seeds
+.PHONY: check check-full test verify convert-codec timing timing-threads diagnose seeds
 .PHONY: clean-results clean-data distclean
 
 help:
@@ -58,14 +58,15 @@ help:
 	Stages 07 to 10       07 case analysis, 08 numbers, 09 tables and Markdown, 10 figures
 	make 00 ... make 10   one stage. Aliases: setup original synthetic metrics figures
 	make manuscript       build main and supplementary PDFs
-	make arm ARM=nonproper REFERENCE=DIR
-	    Check versions, proper inputs, pilot and case. Run both floors, synthesis,
-	    verification, metrics, summaries, arm split and all six case orders.
+	make arm ARM=nonproper [REFERENCE=DIR]
+	    Check versions, proper inputs and case. Set REFERENCE to compare pilot draws.
+	    Run both floors, synthesis, verification, metrics, summaries,
+	    arm split and all six case orders.
 	make status | watch   read disk progress and ETA. Use ARM=nonproper for the other arm.
 	make check            sample rows, outputs, originals and first draws (alias check-same)
 	make check-full BASE=DIR   compare the full study against a reference tree
 	make test | verify | convert-codec | diagnose | seeds
-	make timing | timing-threads | timing-full   optional benchmarks
+	make timing | timing-threads                 optional benchmarks
 	make clean-results | clean-data | distclean   require confirmation
 	HELP
 
@@ -134,7 +135,14 @@ inputs.06 = 02
 inputs.07 = 03
 inputs.08 = 04 05-boot 05-relative 06
 inputs.09 = 08 $(if $(filter proper,$(ARM)),07)
-inputs.10 = 07 08
+inputs.10 = 01 02 04 05-boot 05-relative 07 08
+files.10 = results/scaling_timings.json
+# Proper 08 and 09 read the separate m = 100 and n = 50 runs; the non-proper arm reads proper stamps.
+files.08 = $(if $(filter proper,$(ARM)),results/khat_fidelity_full_m100.parquet results/n50_m100/bootstrap_summary.json)
+files.09 = $(if $(filter proper,$(ARM)),results/n50_m100/bootstrap_summary.json)
+files.02 = $(if $(filter nonproper,$(ARM)),results/logs/01.done)
+files.05-boot = $(if $(filter nonproper,$(ARM)),results/logs/01.done)
+files.split = results/logs/08.done
 inputs.split = 08
 inputs.case-table = 07
 
@@ -145,7 +153,7 @@ $(filter-out $(EARLIER),$(STAGES)):
 	@stamp="$(LOG)/$@.done"
 	if [[ "$@" != 00 && "$@" != manuscript && -f "$$stamp" ]]; then
 	    fresh=yes
-	    for input in config.json $(addprefix $(LOG)/,$(addsuffix .done,$(inputs.$@))); do
+	    for input in config.json $(files.$@) $(addprefix $(LOG)/,$(addsuffix .done,$(inputs.$@))); do
 	        if [[ "$$input" -nt "$$stamp" ]]; then fresh=no; fi
 	    done
 	    if [[ "$$fresh" == yes ]] && $(PROGRESS) --require $@; then echo "$@  complete"; exit 0; fi
@@ -159,13 +167,17 @@ $(filter-out $(EARLIER),$(STAGES)):
 arm: preflight 05-boot boot-floor 02 pilot 04 05-relative 06 ari-floor 08 09 split 03 07 case-table
 
 preflight:
-	@[[ "$(ARM)" == nonproper && -d "$$REFERENCE" && -z "$(FROM)" ]] || {
-	    echo "Use make arm ARM=nonproper REFERENCE=DIR" >&2; exit 1
+	@[[ "$(ARM)" == nonproper && -z "$(FROM)" ]] || {
+	    echo "Use make arm ARM=nonproper [REFERENCE=DIR]" >&2; exit 1
 	}
+ifneq ($(REFERENCE),)
+	[[ -d "$$REFERENCE" ]] || { echo "Missing pilot directory $$REFERENCE" >&2; exit 1; }
+endif
 	$(start)
 	$(PROPER) $(PROGRESS) --require 01 02 03 04 05-boot 05-relative 06 07 08
 	$(PROPER) $(PY) -m checks.verify --quiet --complete
 	$(PROPER) $(PY) -m checks.arm fingerprint
+ifneq ($(REFERENCE),)
 	while IFS=, read -r g s tag rest; do
 	    [[ "$$g" != g ]] || continue
 	    for d in {1..10}; do
@@ -173,9 +185,10 @@ preflight:
 	        [[ -f "$$file" ]] || { echo "Missing pilot file $$file"; exit 1; }
 	    done
 	done < results/scenario_index.csv
+endif
 	$(RSCRIPT) -e 'print(R.version.string); for (p in c("synthpop","rpart","arrow","rrcov")) cat(p, as.character(packageVersion(p)), "\n")'
 	$(PY) -c 'import sys, sklearn, numpy, scipy, pandas, pyarrow, statsmodels; print(sys.version); [print(m.__name__, m.__version__) for m in (sklearn, numpy, scipy, pandas, pyarrow, statsmodels)]'
-	$(PY) -m checks.arm preflight --reference "$$REFERENCE"
+	$(PY) -m checks.arm preflight$(if $(REFERENCE), --reference "$$REFERENCE")
 	scratch=$$(mktemp -d)
 	trap 'rm -rf "$${scratch:?}"' EXIT
 	$(PROPER) SYNTHCLUST_RESULTS="$$scratch" $(RSCRIPT) simulate/03_case_study.R
@@ -191,7 +204,9 @@ pilot:
 	@$(start)
 	$(PY) -m checks.verify --quiet --complete
 	$(PY) -m checks.arm fingerprint
+ifneq ($(REFERENCE),)
 	$(PY) -m checks.arm same-files "$$REFERENCE" "$$SYNTHCLUST_DATA/data/synthetic_nonproper"
+endif
 	$(finish)
 
 ari-floor:
@@ -218,9 +233,7 @@ verify:
 convert-codec:
 	$(PY) -m checks.convert_codec --codec "$$SYNTHCLUST_PARQUET_CODEC" $(ARGS)
 timing:
-	$(PY) -m checks.timing sample
-timing-full:
-	$(PY) -m checks.timing full
+	$(PY) -m checks.timing scaling
 timing-threads:
 	$(PY) -m checks.timing threads
 diagnose:
@@ -230,9 +243,10 @@ seeds:
 
 # 5. Keep original datasets, archived inputs and tracked paper files.
 clean-results distclean:
-	@read -rp "Delete merged $(ARM) tables and stamps$(if $(filter distclean,$@), and the virtual environment)? Type yes: " answer
+	@read -rp "Delete merged $(ARM) tables, checkpoints and stamps$(if $(filter distclean,$@), and the virtual environment)? Type yes: " answer
 	[[ "$$answer" == yes ]]
 	rm -f $(OUT)/{khat_fidelity_full,bootstrap_null,relative_metrics,ari_pairs,ari_boot}.parquet $(LOG)/*.done
+	rm -rf "$(OUT)"/.partial_*/
 	if [[ "$@" == distclean ]]; then rm -rf .venv; fi
 
 clean-data:

@@ -33,6 +33,18 @@ read_config <- function(package) {
   jsonlite::fromJSON(path)
 }
 
+# PRE: The input columns are in synthesis order. POST: Return one CART draw.
+synthesize_cart <- function(od, seed, proper, minbucket) {
+  # synthpop evaluates CART options in its own scope. Pass their values.
+  invisible(capture.output({
+    draw <- suppressMessages(suppressWarnings(do.call(synthpop::syn, list(
+      data = od, method = "cart", m = 1, seed = seed, print.flag = FALSE,
+      proper = proper, cart.minbucket = minbucket
+    ))))
+  }))
+  draw$syn
+}
+
 # POST: Return the Arrow codec name or fail before starting the pool.
 parquet_codec <- function() {
   codec <- Sys.getenv("SYNTHCLUST_PARQUET_CODEC", unset = "uncompressed")
@@ -80,6 +92,12 @@ new_queue <- function(output_dir, ...) {
   cat(sprintf("[INFO] parquet codec: %s\n", codec))
   if (!dir.exists(output_dir) && !dir.create(output_dir, recursive = TRUE)) {
     stop("cannot create ", output_dir)
+  }
+  # A killed earlier run can leave partial files; no worker of this run has started yet.
+  stale <- list.files(output_dir, pattern = "\\.tmp[0-9]+$", full.names = TRUE)
+  if (length(stale)) {
+    cat(sprintf("[INFO] removing %d stale temporary files\n", length(stale)))
+    stopifnot(all(file.remove(stale)))
   }
   queue <- tempfile("tasks-")
   stopifnot(dir.create(queue), dir.create(file.path(queue, "todo")),

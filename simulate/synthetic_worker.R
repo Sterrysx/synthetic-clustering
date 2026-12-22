@@ -20,21 +20,16 @@ main <- function() {
   run_worker(generate_draw, batch_size = 200L)
 }
 
-# PRE: g indexes the full sorted list. Each arm has 50,000 slots per replicate.
+# PRE: g indexes the full sorted list. The configured seed ranges are disjoint.
 # POST: Return one synthetic replicate, with its original replicate number.
 synthesize_rep <- function(od_full, r, task, settings) {
   od_rep <- od_full[od_full$rep == r, ]
   od_rep$rep <- NULL
-  syn_seed <- settings$base_seed + (task$g * 10000000L) + (r * 100000L) +
-    settings$arm_offset + task$draw
+  sim <- settings$simulation
+  syn_seed <- sim$random_seed_base + task$g * sim$scenario_seed_stride +
+    r * sim$replicate_seed_stride + settings$arm_offset + task$draw
 
-  invisible(capture.output({
-    syn_obj <- suppressMessages(suppressWarnings(
-      syn(od_rep, method = "cart", m = 1, seed = syn_seed,
-          print.flag = FALSE, proper = settings$proper, cart.minbucket = 10)
-    ))
-  }))
-  sd <- syn_obj$syn
+  sd <- synthesize_cart(od_rep, syn_seed, settings$proper, settings$minbucket)
   sd$rep <- as.integer(r)
   sd
 }

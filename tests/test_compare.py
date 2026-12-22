@@ -24,7 +24,7 @@ PAIRS = "results/ari_pairs.parquet"
 def trees(tmp_path):
     a, b = tmp_path / "A", tmp_path / "B"
     (a / "results/case_study").mkdir(parents=True)
-    (a / "config.json").write_text(json.dumps({"simulation": {"N": 2, "n": 2, "m": 1}}))
+    (a / "config.json").write_text(json.dumps({"simulation": {"N": 2, "n": 2, "m": 1, "bootstrap_B": 30}}))
     (a / "results/scenario_index.csv").write_text(
         "scenario,p,k,rho,sep,distribution\nexample,2,2,0.4,2,normal\n")
     levels = pa.DictionaryArray.from_arrays([0, 1, 0, 1], ["a", "b", "c"])

@@ -61,15 +61,24 @@ def require(path: Path, hint: str = "") -> Path:
     return path
 
 
-_simulation = json.loads(CONFIG.read_text())["simulation"]
+_config = json.loads(CONFIG.read_text())
+_simulation = _config["simulation"]
+_params = _config["parameters"]
+N_OBS = _simulation["N"]
 N_SYN = _simulation["m"]
 REPS = list(range(1, _simulation["n"] + 1))
-BASE_SEED = 20260929
+BASE_SEED = _simulation["bootstrap_seed"]
+BOOTSTRAP_B = _simulation["bootstrap_B"]
+# Both arms use the same case bootstrap, seeded as in the proper arm.
+CASE_BOOTSTRAP_SEED = _config["case_study"]["seed_proper"]
+CASE_B = _config["case_study"]["B"]
 KEYS = ["p", "k", "rho", "sep", "distribution", "rep"]
 SCEN = KEYS[:-1]
 # This product order sets the zero-based scenario index in each bootstrap seed.
-GRID_SCEN = list(itertools.product([2, 5, 10], [2, 3, 4], [0.0, 0.4],
-                                   [0.1, 2, 6, 10], ["normal", "gamma"]))
+GRID_SCEN = list(itertools.product(
+    _params["p"], _params["k"], _params["rho"], _params["separation"],
+    [d["name"] for d in _params["distribution"]],
+))
 N_DATASETS = len(GRID_SCEN) * len(REPS)
 
 
@@ -90,7 +99,7 @@ def scenario_key(p, k, rho, sep, dist) -> str:
 
 def scenario_tag(p, k, rho, sep, dist):
     """Return the common filename stem for original and synthetic data."""
-    return f"N1000_{scenario_key(p, k, rho, sep, dist)}"
+    return f"N{N_OBS}_{scenario_key(p, k, rho, sep, dist)}"
 
 
 def unit_tag(p, k, rho, sep, dist, rep):

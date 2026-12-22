@@ -14,6 +14,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import analyze  # pins one thread per process before Arrow loads
 import pyarrow.parquet as pq
 
 from analyze.design import ORIGINAL_DIR, SYNTHETIC_DIR

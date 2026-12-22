@@ -13,14 +13,14 @@ from .design import FIDELITY_RESULTS, N_SYN, RESULTS_DIR, unit_tag
 def run_unit(args, draws=None):
     """Compute one replicate, leaving out unavailable draws for a later retry."""
     p, k, rho, sep, dist, rep = args
-    tag, feats, sc, Xr, _ = load_original(*args)
+    tag, feats, sc, Xr, w = load_original(*args)
     cap = min(k + 3, KMAX)
 
     # 1. Reuse each original partition across draws.
     r_scan, r_ref = {}, {}
     for a in ALGOS:
         r_scan[a] = sil_scan(Xr, a)
-        r_ref[a] = reference(Xr, k, a)
+        r_ref[a] = reference(Xr, k, a, w)
 
     base = dict(p=p, k=k, rho=rho, sep=sep, distribution=dist, rep=rep)
     for a in ALGOS:
@@ -40,7 +40,7 @@ def run_unit(args, draws=None):
             s_scan = sil_scan(Xs, a)
             rec[f"khat_syn_{a}_full"] = argmax_upto(s_scan, KMAX)
             rec[f"khat_syn_{a}_capped"] = argmax_upto(s_scan, cap)
-            mcd, mvd, dg, _, silr, sils = compare_ext(r_ref[a], Xs, k, a)
+            mcd, mvd, dg, _, _, silr, sils = compare_ext(r_ref[a], Xs, k, a)
             rec.update({f"mcd_{a}": mcd, f"mvd_{a}": mvd, f"dgini_{a}": dg,
                         f"sil_real_{a}": silr, f"sil_syn_{a}": sils})
         rows.append(rec)
