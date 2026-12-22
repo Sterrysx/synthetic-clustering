@@ -39,6 +39,12 @@ def test_centroids_keep_rounding_draws():
     assert out.stdout == "ok"
 
 
+def test_thread_pins_leave_arrow_io_alone():
+    """R workers inherit the pins; ARROW_IO_THREADS=1 makes R arrow hang on read_parquet."""
+    import analyze
+    assert "ARROW_IO_THREADS" not in analyze.THREAD_VARS
+
+
 def test_rerun_recipes_use_separate_seed_ranges():
     """The m = 100 and n = 50 recipes draw seeds disjoint from the main run and each other."""
     n50 = (REPO / "docs/RERUN_n50_m100.md").read_text()
