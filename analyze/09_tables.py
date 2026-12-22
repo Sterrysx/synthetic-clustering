@@ -13,6 +13,7 @@ Writes:  results/bootstrap_results_tables.md (active arm), manuscript/supp_table
 """
 import argparse
 import json
+from decimal import ROUND_HALF_EVEN, Decimal
 
 from .design import (FIDELITY_RESULTS, REPO, RESULTS_DIR, main_arm_only,
                      require, results_dir)
@@ -491,6 +492,12 @@ def tab_ari():
           {k: _pv_sci(v["excess_km_vs_hc"]["p"]) for k, v in W.items()}, flush=True)
 
 
+def _pct1(count, n):
+    """count/n as a percentage with one decimal, from exact integers (half to even), so an exact
+    tie such as 1957/2000 prints 97.8 like the float means of the other tables, not 97.9."""
+    return str((Decimal(int(count)) * 100 / Decimal(int(n))).quantize(Decimal("0.1"), ROUND_HALF_EVEN))
+
+
 def tab_supp(conv="full"):
     """Supplementary k-hat agreement table -> manuscript/supp_table.tex."""
     d = pd.read_parquet(require(FIDELITY_RESULTS))
@@ -504,13 +511,13 @@ def tab_supp(conv="full"):
         for sep in SEPS:
             s = d[d.sep == sep]
             R, S = s[f"khat_real_{algo}_{conv}"], s[f"khat_syn_{algo}_{conv}"]
-            agree, n = (R == S).mean(), len(s)
+            agree, n = (R == S).sum(), len(s)
             Rp, Sp = R.clip(upper=5), S.clip(upper=5)
             for i, rl in enumerate([2, 3, 4, 5]):
-                cells = [f"{((Rp == rl) & (Sp == cl)).sum() / n * 100:.1f}" for cl in [2, 3, 4, 5]]
+                cells = [_pct1(((Rp == rl) & (Sp == cl)).sum(), n) for cl in [2, 3, 4, 5]]
                 rlab = r"$\geq 5$" if rl == 5 else str(rl)
                 first = rf"\multirow{{4}}{{*}}{{{sep:g}}}" if i == 0 else ""
-                ag = rf"\multirow{{4}}{{*}}{{${agree * 100:.1f}\%$}}" if i == 0 else ""
+                ag = rf"\multirow{{4}}{{*}}{{${_pct1(agree, n)}\%$}}" if i == 0 else ""
                 out.append(f"{first} & {rlab} & " + " & ".join(cells) + f" & {ag} \\\\")
             if not (algo == "hc" and sep == 10):
                 out.append(r"\addlinespace")
