@@ -7,17 +7,22 @@ Recomputes, from the stored per-row results only
     results/khat_fidelity_full_m100.parquet
     results/nonproper/relative_metrics.parquet (the three-way split in the abstract)
     results/logs/v5check_seed_test_rows.parquet (make seeds; checked against its summary JSON)
+    results/nonproper/{khat_fidelity_full,bootstrap_null,relative_metrics,ari_pairs}.parquet
+    results/ari_pairs.parquet, results/ari_boot.parquet (transferred ARI)
+    results/case_study/diabetes_original.csv and diabetes_draws*.csv (case study, 12 runs)
 and the summaries of the timing checks,
-results/scaling_timings.json, results/logs/v5check_scaling.json and v5check_thread_bench.json (make timing), the numbers reported in the abstract, Sections 2-6 and Tables 2-4 of main.tex,
-in Tables S1-S7 and the related prose of supplementary.tex, and in the cover letter, and
+results/scaling_timings.json, results/logs/v5check_scaling.json and v5check_thread_bench.json (make timing), the numbers reported in the abstract, Sections 2-6 and Tables 2-5 of main.tex,
+in Tables S1-S8, S10, S11, S13, S14 and the related prose of supplementary.tex, and in the cover
+letter, and
 compares each with the value printed in the manuscript. It does not import analyze/08_numbers.py
 or analyze/09_tables.py, so it is independent of the code that wrote the summaries and tables;
 it does rely on the per-row files written by analyze/04_fidelity.py and 05_floor.py.
 One exception: the block "summary files" reads the JSON summaries that analyze/ writes for the
 transferred ARI, the split into trees and extra resampling, and the n = 50 replication; those
 checks tie the prose to the stored results but are not independent of analyze/.
-Not checked: the case study (Section 4 except its two simulation repeats, Tables 5, S11, S14)
-and the cells of Tables S8, S10, S12 and S13.
+Table S12 (n = 50) is checked from that run's per-row files when SYNTHCLUST_N50 names its results
+directory. Not checked: Table S9 (stage times of an earlier run), the leaf counts of the
+non-proper trees, and facts about the diabetes data taken from the literature.
 
 Run from anywhere:  python manuscript/joc_prep/verify_numbers.py [--lines OUT.json]
 The large parquet files are not in git: set SYNTHCLUST_RESULTS to the results directory of a
@@ -43,48 +48,57 @@ F = ["p", "k", "rho", "sep", "distribution"]
 SEPS = [0.1, 2.0, 6.0, 10.0]
 
 # ---------------------------------------------------------------- data
-kf = pd.read_parquet(R / "khat_fidelity_full.parquet")
-bn = pd.read_parquet(R / "bootstrap_null.parquet")
-rm = pd.read_parquet(R / "relative_metrics.parquet")
-assert len(kf) == 720_000 and len(rm) == 720_000 and len(bn) == 720 * 30 * 2
+def scen(R):
+    """PRE: R holds khat_fidelity_full, bootstrap_null and relative_metrics parquet files of one
+    complete run (720,000 pairs). POST: (S, d, repl, kr): the 144 scenario means with the floor,
+    observed and excess columns, the per-pair rows, replicate means and replicate k-hats."""
+    kf = pd.read_parquet(R / "khat_fidelity_full.parquet")
+    bn = pd.read_parquet(R / "bootstrap_null.parquet")
+    rm = pd.read_parquet(R / "relative_metrics.parquet")
+    assert len(kf) == 720_000 and len(rm) == 720_000 and len(bn) == kf.groupby(F + ["rep"]).ngroups * 30 * 2
 
-d = kf.copy()
-for a in ["km", "hc"]:
+    d = kf.copy()
+    for a in ["km", "hc"]:
+        for r in ["full", "capped"]:
+            d[f"rr_{a}_{r}"] = (d[f"khat_syn_{a}_{r}"] == d.k).astype(float)
+            d[f"ag_{a}_{r}"] = (d[f"khat_syn_{a}_{r}"] == d[f"khat_real_{a}_{r}"]).astype(float)
+            d[f"or_{a}_{r}"] = (d[f"khat_real_{a}_{r}"] == d.k).astype(float)
+    cnt = [c for c in d.columns if c[:3] in ("rr_", "ag_", "or_")]
+    S = d.groupby(F)[cnt + [f"{m}_{a}" for m in ("mcd", "mvd", "dgini", "sil_real", "sil_syn")
+                             for a in ("km", "hc")]].mean().reset_index()
+    repl = d.groupby(F + ["rep"])[cnt].mean().reset_index()
+    kr = d.groupby(F + ["rep"])[[f"khat_real_{a}_{r}" for a in ("km", "hc")
+                                 for r in ("full", "capped")]].first().reset_index()
+
+    b = bn.copy()
     for r in ["full", "capped"]:
-        d[f"rr_{a}_{r}"] = (d[f"khat_syn_{a}_{r}"] == d.k).astype(float)
-        d[f"ag_{a}_{r}"] = (d[f"khat_syn_{a}_{r}"] == d[f"khat_real_{a}_{r}"]).astype(float)
-        d[f"or_{a}_{r}"] = (d[f"khat_real_{a}_{r}"] == d.k).astype(float)
-cnt = [c for c in d.columns if c[:3] in ("rr_", "ag_", "or_")]
-S = d.groupby(F)[cnt + [f"{m}_{a}" for m in ("mcd", "mvd", "dgini", "sil_real", "sil_syn")
-                         for a in ("km", "hc")]].mean().reset_index()
-repl = d.groupby(F + ["rep"])[cnt].mean().reset_index()
-kr = d.groupby(F + ["rep"])[[f"khat_real_{a}_{r}" for a in ("km", "hc")
-                             for r in ("full", "capped")]].first().reset_index()
+        khat = f"khat_boot_{r}_copyfree" if f"khat_boot_{r}_copyfree" in b else f"khat_boot_{r}"
+        b[f"ag0_{r}"] = (b[khat] == b[f"khat_real_{r}"]).astype(float)
+    MET = ["mcd", "mvd", "dgini", "rvd", "mvd_pc", "mcd_sd"]
+    bd = b.groupby(F + ["rep", "algo"])[["ag0_full", "ag0_capped"] + MET + ["khat_real_full"]].mean().reset_index()
+    # bootstrap file's k-hat of the original must equal the fidelity file's
+    chk = bd.pivot_table(index=F + ["rep"], columns="algo", values="khat_real_full").reset_index().merge(kr, on=F + ["rep"])
+    assert (chk.km == chk.khat_real_km_full).all() and (chk.hc == chk.khat_real_hc_full).all()
+    bs = bd.groupby(F + ["algo"])[["ag0_full", "ag0_capped"] + MET].mean().reset_index()
+    bw = bs.pivot_table(index=F, columns="algo").reset_index()
+    bw.columns = [c[0] if c[1] == "" else f"fl_{c[0]}_{c[1]}" for c in bw.columns]
+    rms = rm.groupby(F)[[f"{m}_{a}" for m in MET for a in ("km", "hc")]].mean().reset_index()
+    rms.columns = [c if c in F else "o_" + c for c in rms.columns]
+    S = S.merge(bw, on=F).merge(rms, on=F)
+    assert len(S) == 144
+    for a in ("km", "hc"):
+        assert np.allclose(S[f"mcd_{a}"], S[f"o_mcd_{a}"]) and np.allclose(S[f"mvd_{a}"], S[f"o_mvd_{a}"])
+        S[f"ag0_{a}"] = S[f"fl_ag0_full_{a}"]
+        S[f"ex_{a}"] = S[f"ag_{a}_full"] - S[f"ag0_{a}"]
+        S[f"exc_{a}"] = S[f"ag_{a}_capped"] - S[f"fl_ag0_capped_{a}"]
+        for m in MET:
+            S[f"ex_{m}_{a}"] = S[f"o_{m}_{a}"] - S[f"fl_{m}_{a}"]
+    return S, d, repl, kr
 
-b = bn.copy()
-for r in ["full", "capped"]:
-    khat = f"khat_boot_{r}_copyfree" if f"khat_boot_{r}_copyfree" in b else f"khat_boot_{r}"
-    b[f"ag0_{r}"] = (b[khat] == b[f"khat_real_{r}"]).astype(float)
+
+S, d, repl, kr = scen(R)
 MET = ["mcd", "mvd", "dgini", "rvd", "mvd_pc", "mcd_sd"]
-bd = b.groupby(F + ["rep", "algo"])[["ag0_full", "ag0_capped"] + MET + ["khat_real_full"]].mean().reset_index()
-# bootstrap file's k-hat of the original must equal the fidelity file's
-chk = bd.pivot_table(index=F + ["rep"], columns="algo", values="khat_real_full").reset_index().merge(kr, on=F + ["rep"])
-assert (chk.km == chk.khat_real_km_full).all() and (chk.hc == chk.khat_real_hc_full).all()
-bs = bd.groupby(F + ["algo"])[["ag0_full", "ag0_capped"] + MET].mean().reset_index()
-bw = bs.pivot_table(index=F, columns="algo").reset_index()
-bw.columns = [c[0] if c[1] == "" else f"fl_{c[0]}_{c[1]}" for c in bw.columns]
-rms = rm.groupby(F)[[f"{m}_{a}" for m in MET for a in ("km", "hc")]].mean().reset_index()
-rms.columns = [c if c in F else "o_" + c for c in rms.columns]
-S = S.merge(bw, on=F).merge(rms, on=F)
-assert len(S) == 144
-for a in ("km", "hc"):
-    assert np.allclose(S[f"mcd_{a}"], S[f"o_mcd_{a}"]) and np.allclose(S[f"mvd_{a}"], S[f"o_mvd_{a}"])
-    S[f"ag0_{a}"] = S[f"fl_ag0_full_{a}"]
-    S[f"ex_{a}"] = S[f"ag_{a}_full"] - S[f"ag0_{a}"]
-    S[f"exc_{a}"] = S[f"ag_{a}_capped"] - S[f"fl_ag0_capped_{a}"]
-    for m in MET:
-        S[f"ex_{m}_{a}"] = S[f"o_{m}_{a}"] - S[f"fl_{m}_{a}"]
-
+cnt = [c for c in d.columns if c[:3] in ("rr_", "ag_", "or_")]
 
 def wil(x, y):
     """scipy default Wilcoxon signed-rank on paired scenario means; differences
@@ -192,7 +206,7 @@ def margins(df):
         for lvl, row in dd.groupby(f)[cols].mean().iterrows():
             out.update({(f, lvl, c): float(row[c]) for c in cols})
     return out
-m1, m0 = margins(kf), margins(k100)
+m1, m0 = margins(d), margins(k100)
 M100 = max(abs(m1[x] - m0[x]) for x in m1)
 TIM = json.loads((R / "scaling_timings.json").read_text())
 SP = {int(w): TIM["1"] / v for w, v in TIM.items()}
@@ -380,10 +394,10 @@ c("S3.6 null W", "996.5", T["null"]["W"], "W"); c("S3.6 null p", "8.6e-6", T["nu
 c("S3.6 Gamma AG0", "0.869", g("ag0_km", distribution="gamma")); c("S3.6 Gamma AG0", "0.758", g("ag0_hc", distribution="gamma"), at="against"); c("S3.6 Gamma null p", "7.2e-8", T["null_gamma"]["p"], "p")
 c("S3.6 Normal AG0", "0.905", g("ag0_km", distribution="normal")); c("S3.6 Normal AG0", "0.907", g("ag0_hc", distribution="normal")); c("S3.6 Normal null p", "0.781", T["null_normal"]["p"], "p")
 c("S3.6 difference in excess", "-0.022", g("ex_km") - g("ex_hc")); c("S3.6 excess W", "2530.5", T["ex"]["W"], "W"); c("S3.6 excess p", "0.008", T["ex"]["p"], "p")
-c("S3.6 Gamma difference in excess", "-0.028", g("ex_km", distribution="gamma") - g("ex_hc", distribution="gamma")); c("S3.6 Gamma excess p", "0.02", T["ex_gamma"]["p"], "p")
+c("S3.6 Gamma difference in excess", "-0.028", g("ex_km", distribution="gamma") - g("ex_hc", distribution="gamma")); c("S3.6 Gamma excess p", "0.024", T["ex_gamma"]["p"], "p")
 c("S3.6 Gamma diff. in excess sigma=0.1", "-0.067", g("ex_km", sep=0.1, distribution="gamma") - g("ex_hc", sep=0.1, distribution="gamma"))
 c("S3.6 Gamma diff. in excess sigma=2", "-0.042", g("ex_km", sep=2.0, distribution="gamma") - g("ex_hc", sep=2.0, distribution="gamma"))
-c("S3.6 Normal excess p", "0.16", T["ex_normal"]["p"], "p")
+c("S3.6 Normal excess p", "0.163", T["ex_normal"]["p"], "p")
 c("S3.6 Normal difference in excess", "-0.016", g("ex_km", distribution="normal") - g("ex_hc", distribution="normal"), at="Normal data (")
 c("S3.5 Gamma excess", "-0.054", g("ex_km", distribution="gamma"), at="larger on Gamma data ("); c("S3.5 Gamma excess (Ward)", "-0.025", g("ex_hc", distribution="gamma"), at="both families (")
 c("S5 Discussion Normal excess", "0.033", -g("ex_km", distribution="normal"), at="both families, by"); c("S5 Discussion Normal excess (Ward)", "0.017", -g("ex_hc", distribution="normal"), at="$0.033$ and")
@@ -536,6 +550,117 @@ c("S4 simulation ARI excess k-means", "0.035", -AO["ex_km"], at="whole simulatio
 c("S3.4 n50 MVD excess p", "0.028", N50M["excess_km_vs_excess_hc"]["p"], "p", at="0.963$, but $p =")
 c("Supp n50 main-design MVD excess p", "0.963", T["exdiff_mvd"]["p"], "p", at="MVD excess ($p ="); c("Supp n50 MVD excess p", "0.028", N50M["excess_km_vs_excess_hc"]["p"], "p", at="0.963$ and")
 
+# ---------------------------------------------------------------- case study (Section 4)
+# From the per-draw rows (results/case_study/diabetes_draws*.csv) and the original data;
+# values of the original partitions that need the transfer of analyze/ come from its summary.
+CS = R / "case_study"
+ORD = ["glucose-insulin-sspg", "glucose-sspg-insulin", "insulin-glucose-sspg",
+       "insulin-sspg-glucose", "sspg-glucose-insulin", "sspg-insulin-glucose"]  # Table S11 rows
+CMET = ["ag", "ari", "mcd", "mvd", "dgini", "rvd", "ari_clin"]
+
+
+def case(tag="", order=ORD[0]):
+    """PRE: tag "" (proper) or "_nonproper"; order one of ORD. POST: {(algo, metric): (syn, boot,
+    standard error of the excess)} and the rows; means over m = 1000 draws and B = 1000 resamples."""
+    x = pd.read_csv(CS / (f"diabetes_draws{tag}.csv" if order == ORD[0] else f"diabetes_draws{tag}_{order}.csv"))
+    assert len(x) == 4000 and set(x.kind) == {"syn", "boot"}
+    out = {}
+    for (a, m) in itertools.product(("km", "hc"), CMET):
+        sy, bo = (x[(x.algo == a) & (x.kind == k_)][m] for k_ in ("syn", "boot"))
+        out[(a, m)] = (sy.mean(), bo.mean(), float(np.hypot(sy.sem(), bo.sem())))
+    return out, x
+
+
+CP, CX = case(); CN, _ = case("_nonproper")
+CO = {o: case(order=o)[0] for o in ORD}; CON = {o: case("_nonproper", o)[0] for o in ORD}
+cex = lambda D, a, m: D[(a, m)][0] - D[(a, m)][1]
+GEO = ("mcd", "mvd", "dgini", "rvd")
+CSUM = json.loads((CS / "diabetes_summary.json").read_text())["algos"]  # summary file: original-side values
+
+
+def mcnemar(kind):
+    """Exact McNemar test of AG, k-means against Ward, paired by draw (or resample)."""
+    w = CX[CX.kind == kind].pivot(index="draw", columns="algo", values="ag")
+    k_, h_ = int(((w.km == 1) & (w.hc == 0)).sum()), int(((w.km == 0) & (w.hc == 1)).sum())
+    return k_, h_, stats.binomtest(k_, k_ + h_, 0.5).pvalue
+
+
+orig = pd.read_csv(CS / "diabetes_original.csv"); OX = orig[["glucose", "insulin", "sspg"]].to_numpy(float)
+c("S4 skewness glucose", "1.8", stats.skew(OX[:, 0]), at="skewness $"); c("S4 skewness insulin", "1.8", stats.skew(OX[:, 1]), at="$1.8$, $")
+c("S4 skewness SSPG", "0.7", stats.skew(OX[:, 2])); c("S4 r glucose SSPG", "0.77", np.corrcoef(OX[:, 0], OX[:, 2])[0, 1])
+for a, x1, x2, at in (("km", "0.571", "0.547", "width $"), ("hc", "0.567", "0.544", "k$-means, $")):
+    sil = CSUM[a]["sil_scan_original"]
+    c(f"S4 original silhouette k=2 ({A[a]}) [summary file]", x1, sil["2"], at=at); c(f"S4 original silhouette k=3 ({A[a]}) [summary file]", x2, sil["3"], at=f"{x1}$ versus $")
+c("S4 AG k-means (%)", "62.9", CP[("km", "ag")][0], "pct"); c("S4 AG Ward (%)", "63.2", CP[("hc", "ag")][0], "pct")
+MS, MB = mcnemar("syn"), mcnemar("boot")
+c("S4 McNemar synthetic, k-means only", "58", MS[0], "int"); c("S4 McNemar synthetic, Ward only", "61", MS[1], "int"); c("S4 McNemar synthetic p", "0.85", MS[2], "p")
+c("S4 McNemar resamples, k-means only", "88", MB[0], "int"); c("S4 McNemar resamples, Ward only", "51", MB[1], "int"); c("S4 McNemar resamples p", "0.002", MB[2], "p", at="discordant, $p =")
+for i, at in ((0, "AG}_0 = "), (1, "AG}_0$ $")):
+    c(f"S4 AG0 k-means ({i + 1})", "0.692", CP[("km", "ag")][1], at=at); c(f"S4 AG0 Ward ({i + 1})", "0.655", CP[("hc", "ag")][1], at="0.692$ and $" if i == 0 else "0.692$ versus\n$")
+c("S4 AG excess k-means", "-0.063", cex(CP, "km", "ag")); c("S4 AG excess Ward", "-0.023", cex(CP, "hc", "ag"))
+c("S4 AG excess standard error", "0.021", CP[("km", "ag")][2], at="standard error $")
+c("S4 Ward AG loss within about one SE", "1", abs(cex(CP, "hc", "ag")) / CP[("hc", "ag")][2], "lt:1.5", words="within about one standard error")
+OAG = {a: [cex(CO[o], a, "ag") for o in ORD] for a in ("km", "hc")}
+c("S4 orders AG excess k-means, min", "-0.141", min(OAG["km"])); c("S4 orders AG excess k-means, max", "-0.042", max(OAG["km"]))
+c("S4 orders AG excess Ward, min", "-0.154", min(OAG["hc"])); c("S4 orders AG excess Ward, max", "-0.013", max(OAG["hc"]))
+GL = [i for i, o in enumerate(ORD) if o.endswith("glucose")]
+glast = max(min(OAG[a][i] for i in GL) - min(v for i, v in enumerate(OAG[a]) if i not in GL) for a in ("km", "hc"))
+c("S4 AG loss largest with glucose last", "0", glast, "le:0", words="is largest when glucose area")
+c("Supp S11 AG loss largest with glucose last", "0", glast, "le:0", words="falls furthest below its null when glucose area")
+c("S4 1 - AG0 k-means", "0.308", 1 - CP[("km", "ag")][1]); c("S4 1 - AG0 Ward", "0.345", 1 - CP[("hc", "ag")][1])
+c("S4 Ward self-transfer ARI [summary file]", "0.955", CSUM["hc"]["ari_ceiling"])
+zgeo = min(cex(CP, a, m) / CP[(a, m)][2] for a in ("km", "hc") for m in GEO)
+c("S4 geometric excess above 4 MC SE", "4", zgeo, "gt:4", words="by more than four Monte Carlo standard errors")
+c("S4 ARI k-means", "0.856", CP[("km", "ari")][0]); c("S4 ARI Ward", "0.797", CP[("hc", "ari")][0])
+c("S4 ARI below null k-means", "0.066", -cex(CP, "km", "ari")); c("S4 ARI below null Ward", "0.040", -cex(CP, "hc", "ari"))
+c("S4 clinical ARI original k-means [summary file]", "0.504", CSUM["km"]["ari_clin_original"]); c("S4 clinical ARI original Ward [summary file]", "0.536", CSUM["hc"]["ari_clin_original"])
+c("S4 clinical ARI synthetic k-means", "0.481", CP[("km", "ari_clin")][0]); c("S4 clinical ARI synthetic Ward", "0.471", CP[("hc", "ari_clin")][0])
+c("S4 clinical ARI resamples k-means", "0.495", CP[("km", "ari_clin")][1]); c("S4 clinical ARI resamples Ward", "0.480", CP[("hc", "ari_clin")][1])
+c("S4 non-proper MCD k-means", "0.232", CN[("km", "mcd")][0]); c("S4 non-proper MCD floor", "0.229", CN[("km", "mcd")][1])
+c("S4 non-proper ARI k-means", "0.919", CN[("km", "ari")][0]); c("S4 non-proper ARI floor", "0.922", CN[("km", "ari")][1])
+worse = max([cex(CN, a, m) / CN[(a, m)][2] for a in ("km", "hc") for m in GEO] + [-cex(CN, a, m) / CN[(a, m)][2] for a in ("km", "hc") for m in ("ag", "ari")])
+c("S4 non-proper: no metric worse than its floor beyond 2 SE", "2", worse, "lt:2", words="no metric is worse than its bootstrap floor beyond Monte Carlo error")
+c("S4 non-proper Ward dispersion below the floor", "0", max(cex(CN, "hc", m) for m in ("mvd", "rvd")), "lt:0", words="dispersion metrics are even below the floor")
+c("S4 non-proper AG above the null", "0", min(cex(CN, a, "ag") for a in ("km", "hc")), "gt:0", words="rises above the bootstrap null for both methods")
+NGL = [cex(CON[ORD[i]], a, "mcd") for i in GL for a in ("km", "hc")]
+c("S4 non-proper MCD excess glucose last, min", "0.054", min(NGL), at="glucose area is synthesised last, the MCD excess without extra resampling is $"); c("S4 non-proper MCD excess glucose last, max", "0.093", max(NGL))
+for o, x1, x2, at in (("insulin-sspg-glucose", "0.054", "0.068", "non-proper MCD excess is $"), ("sspg-insulin-glucose", "0.087", "0.093", "SSPG, glucose, and $")):
+    c(f"Supp S13 non-proper MCD excess {o} k-means", x1, cex(CON[o], "km", "mcd"), at=at); c(f"Supp S13 non-proper MCD excess {o} Ward", x2, cex(CON[o], "hc", "mcd"))
+c("S4 AG k-means (again)", "0.629", CP[("km", "ag")][0], at="(AG $"); c("S4 AG Ward (again)", "0.632", CP[("hc", "ag")][0], at="0.629$ versus\n$")
+for w in ("S4", "Supp S11"):
+    c(f"{w} orders: geometric excess positive", "0", min(cex(CO[o], a, m) for o in ORD for a in ("km", "hc") for m in GEO), "gt:0", words="every geometric excess is positive" if w == "S4" else "all four geometric excesses are positive")
+    c(f"{w} orders: ARI excess negative", "0", max(cex(CO[o], a, "ari") for o in ORD for a in ("km", "hc")), "lt:0", words="every ARI excess negative" if w == "S4" else "the ARI\nexcess is negative")
+    c(f"{w} orders: AG of the two methods within 0.05", "0.05", max(abs(CO[o][("km", "ag")][0] - CO[o][("hc", "ag")][0]) for o in ORD), "le:0.05", at="within $" if w == "S4" else "by at most $")
+SEOTH = [CP[(a, m)][2] for a in ("km", "hc") for m in CMET if m != "ag"]
+c("Table 5 caption SE of AG excess", "0.021", max(CP[(a, "ag")][2] for a in ("km", "hc"))); c("Table 5 caption SE otherwise, min", "0.002", min(SEOTH)); c("Table 5 caption SE otherwise, max", "0.010", max(SEOTH))
+# variance of each variable explained by the k = 3 partitions of the original data (own fits)
+from sklearn.cluster import AgglomerativeClustering, KMeans
+OZ = (OX - OX.mean(0)) / OX.std(0)
+PART = {"km": KMeans(3, n_init=10, random_state=0).fit_predict(OZ), "hc": AgglomerativeClustering(3, linkage="ward").fit_predict(OZ)}
+eta_ = lambda lab, j: 1 - sum(((OX[lab == g_, j] - OX[lab == g_, j].mean()) ** 2).sum() for g_ in set(lab)) / ((OX[:, j] - OX[:, j].mean()) ** 2).sum()
+c("Supp S11 glucose variance explained k-means", "82", eta_(PART["km"], 0), "pct0"); c("Supp S11 glucose variance explained Ward", "84", eta_(PART["hc"], 0), "pct0")
+OV = [eta_(PART[a], j) for a in ("km", "hc") for j in (1, 2)]
+c("Supp S11 other variables variance explained, min", "64", min(OV), "pct0"); c("Supp S11 other variables variance explained, max", "72", max(OV), "pct0")
+
+# the cover letter repeats the case study
+c("Cover letter case AG k-means", "0.629", CP[("km", "ag")][0], at="resampling reference ("); c("Cover letter case AG Ward", "0.632", CP[("hc", "ag")][0], at="0.629 and")
+c("Cover letter case AG0 k-means", "0.692", CP[("km", "ag")][1], at="against"); c("Cover letter case AG0 Ward", "0.655", CP[("hc", "ag")][1], at="0.692 and")
+c("Cover letter case ARI k-means", "0.856", CP[("km", "ari")][0]); c("Cover letter case ARI Ward", "0.797", CP[("hc", "ari")][0])
+c("Cover letter case ARI0 k-means", "0.922", CP[("km", "ari")][1]); c("Cover letter case ARI0 Ward", "0.837", CP[("hc", "ari")][1], at="0.922 and")
+c("Cover letter case Ward loss within about one SE", "1", abs(cex(CP, "hc", "ag")) / CP[("hc", "ag")][2], "lt:1.5", words="within about one standard error")
+c("Cover letter case non-proper AG above the null", "0", min(cex(CN, a, "ag") for a in ("km", "hc")), "gt:0", words="exceeds the reference for both methods")
+# ---------------------------------------------------------------- Table S8 (fit counts)
+KK = re.search(r"KMIN, KMAX = (\d+), (\d+)", (M.parent / "analyze" / "metrics.py").read_text())
+K = int(KK.group(2)) - int(KK.group(1)) + 1
+NSYN = 144 * 5 * 1000; NDS = 144 * 5 + NSYN  # synthetic datasets; all datasets clustered
+c("Supp S8 Table S8 CART synthesis", "7.2e5", NSYN, "p", at="N \\log N)$ &"); c("Supp S8 Table S8 Lloyd", "5.77e6", (K + 1) * NDS, "p", at="$\\times 10$) &")
+c("Supp S8 Table S8 Ward", "1.44e6", 2 * NDS, "p", at="O(N^{2})$ space &"); c("Supp S8 Table S8 silhouette", "1.15e7", 2 * (K + 1) * NDS, "p", at="Silhouette & $O(N^{2} p)$ &")
+c("Supp S8 Table S8 Hungarian", "1.44e6", 2 * NSYN, "p", at="O(k^{3})$ &")
+c("Supp S8 datasets", "720,720", NDS, "int", words="$720{,}720 \\times 10"); c("Supp S8 fits per dataset", "10", (K + 1) + 2, "int", at="720{,}720 \\times")
+c("Supp S8 total fits", "7.2e6", ((K + 1) + 2) * NDS, "p", at="\\approx"); c("Supp S8 fits at known k", "1.44e6", 2 * NDS, "p", at="rather than the $")
+c("Supp S8 silhouettes in all", "1.15e7", 2 * (K + 1) * NDS, "p", at="per algorithm ($")
+
+
 def decimals(s):
     m = re.search(r"\.(\d+)", s); return len(m.group(1)) if m else 0
 
@@ -590,6 +715,9 @@ SEC = {  # label prefix -> (file, heading that opens the region, pattern of the 
     "Supp S10": ("supplementary", r"\section{Partition agreement", r"^\\section\{"),
     "Supp n50": ("supplementary", r"\section{Replication with fifty", r"^\\section\{"),
     "Supp S8": ("supplementary", r"\section{Computational complexity", r"^\\section\{"),
+    "Supp S11": ("supplementary", r"\section{Case study: order", r"^\\section\{"),
+    "Supp S13": ("supplementary", r"\section{The trees and the extra", None),
+    "Table 5": ("main", r"\caption{Diabetes case study: means", r"^\\end\{table\}"),
     "Supp Fig S2": ("supplementary", r"\section{Computational complexity", r"^\\section\{"),
 }
 
@@ -677,6 +805,7 @@ def table_numbers(path):
         for cell in l.split("\\\\")[0].split("&"):
             cell = cell.strip()
             # Signed values; 09_tables._signed writes a rounded zero as $0.000$ without a sign.
+            cell = re.sub(r"^\$-\$(?=\d)", "-", cell)  # 09_tables._f3_minus writes $-$0.063
             m2 = re.fullmatch(r"\$([+-]?)(\d+\.\d+)\$", cell)
             if m2 and not m2.group(1) and m2.group(2) != "0.000": m2 = None  # $0.1$ is a level
             mc = re.fullmatch(r"\\multicolumn\{2\}\{c\}\{(.*)\}", cell)
@@ -684,7 +813,7 @@ def table_numbers(path):
             mt = re.search(r"([\d.]+)\\times10\^\{(-?\d+)\}", cell)
             if m2: row.append(float(m2.group(1) + m2.group(2)))
             elif mt: row.append(("p", float(mt.group(1)), int(mt.group(2))))
-            elif re.fullmatch(r"\d+\.\d+", cell): row.append(float(cell))
+            elif re.fullmatch(r"-?\d+\.\d+", cell): row.append(float(cell))
             # A Wilcoxon W spans two columns and is a whole number when no ties are halved.
             elif mc and re.fullmatch(r"\d+", cell): row.append(float(cell))
         if row: out.append(row)
@@ -773,19 +902,79 @@ for i, (x, y) in enumerate(zip(cells, mine)):
 bad_s1 += [("exact", i, u, w) for i, (u, w) in enumerate(zip(exact, mine_exact)) if abs(u - w) > 0.05 + 1e-9]
 TAB["Table S1 (supp_table.tex)"] = (32 * 4 + 8, bad_s1)
 
+
+# Table 5 and Table S14 (case study), Table S11 (orders): means over the per-draw rows
+crow = lambda D, m: [D[(a, m)][k_] if k_ < 2 else cex(D, a, m) for a in ("km", "hc") for k_ in range(3)]
+TAB["Table 5 (tab_case.tex)"] = cmp_table("tab_case.tex", [crow(CP, m) for m in CMET])
+TAB["Table S14 (tab_case_nonproper.tex)"] = cmp_table("tab_case_nonproper.tex", [crow(CN, m) for m in CMET])
+TAB["Table S11 (tabS_orders.tex)"] = cmp_table("tabS_orders.tex", [[CO[o][(a, "ag")][0]] + [cex(CO[o], a, m) for m in CMET[:-1]]
+                                                                for o in ORD for a in ("km", "hc")])
+
+# Table S10 (transferred ARI): per-pair and per-resample rows, scenario means first
+AP = pd.read_parquet(R / "ari_pairs.parquet").groupby(F)[["ari_km", "ari_hc"]].mean()
+AB = pd.read_parquet(R / "ari_boot.parquet").groupby(F)[["ari0_km", "ari0_hc", "ceiling_hc"]].mean()
+assert len(AP) == len(AB) == 144
+AS = AP.join(AB).reset_index()
+arow = lambda t: [t.ari_km.mean(), t.ari0_km.mean(), (t.ari_km - t.ari0_km).mean(),
+                  t.ari_hc.mean(), t.ari0_hc.mean(), (t.ari_hc - t.ari0_hc).mean(), t.ceiling_hc.mean()]
+TAB["Table S10 (tabS_ari.tex)"] = cmp_table("tabS_ari.tex", [arow(AS)] + [arow(AS[AS.distribution == x]) for x in ("normal", "gamma")]
+                                            + [arow(AS[AS.sep == sp]) for sp in SEPS])
+
+# Table S13 (trees and extra resampling): bootstrap, non-proper and proper scenario means
+SN, *_ = scen(R / "nonproper")
+NPA = pd.read_parquet(R / "nonproper" / "ari_pairs.parquet").groupby(F)[["ari_km", "ari_hc"]].mean().reset_index()
+bnr = pd.read_parquet(R / "bootstrap_null.parquet")
+RR0 = (bnr.assign(r=(bnr.khat_boot_full_copyfree == bnr.k).astype(float)).groupby(F + ["algo"]).r.mean()
+       .unstack("algo").add_prefix("rr0_").reset_index())
+NPC = SN[F + [f"{x}_{a}_full" for x in ("ag", "rr") for a in ("km", "hc")] + [f"o_{m}_{a}" for m in GEO for a in ("km", "hc")]]
+NPC = NPC.merge(NPA, on=F).rename(columns=lambda c_: c_ if c_ in F else "np_" + c_)
+ARM = S.merge(RR0, on=F).merge(AS[F + ["ari_km", "ari_hc", "ari0_km", "ari0_hc"]], on=F).merge(NPC, on=F)
+assert len(ARM) == 144
+def arm(m, a):
+    """(bootstrap, non-proper, proper) column names of metric m for algorithm a."""
+    if m in ("ag", "rr"): return (f"ag0_{a}" if m == "ag" else f"rr0_{a}"), f"np_{m}_{a}_full", f"{m}_{a}_full"
+    if m == "ari": return f"ari0_{a}", f"np_ari_{a}", f"ari_{a}"
+    return f"fl_{m}_{a}", f"np_o_{m}_{a}", f"o_{m}_{a}"
+exp = []
+for m in ("ag", "rr", "ari") + GEO:
+    for a in ("km", "hc"):
+        f_, n_, p_ = (ARM[x].mean() for x in arm(m, a)); exp.append([f_, n_, p_, n_ - f_, p_ - n_, p_ - f_])
+TAB["Table S13 (tabS_arms.tex)"] = cmp_table("tabS_arms.tex", exp)
+
+# Table S12 (n = 50): the per-row files of that run are not in results/; set SYNTHCLUST_N50 to its
+# results directory. Without it the table is reported as not checked.
+N50D = os.environ.get("SYNTHCLUST_N50")
+if N50D:
+    S50, *_ = scen(pathlib.Path(N50D))
+    def n50rows(Sx):
+        r_ = []
+        for grp in ("all", "gamma", "normal"):
+            t = Sx if grp == "all" else Sx[Sx.distribution == grp]
+            r_ += [[t.ag_km_full.mean(), t.ag_hc_full.mean(), wil(t.ag_km_full, t.ag_hc_full)["p"]],
+                   [t.ex_km.mean(), t.ex_hc.mean(), wil(t.ex_km, t.ex_hc)["p"]]]
+        for fam in ("gamma", "normal"):
+            for sp in SEPS:
+                t = Sx[(Sx.distribution == fam) & (Sx.sep == sp)]
+                r_.append([t.ag_km_full.mean(), t.ag_hc_full.mean(), wil(t.ag_km_full, t.ag_hc_full)["p"]])
+        r_ += [[Sx[f"ex_{m}_km"].mean(), Sx[f"ex_{m}_hc"].mean(), wil(Sx[f"ex_{m}_km"], Sx[f"ex_{m}_hc"])["p"]] for m in GEO]
+        return r_
+    TAB["Table S12 (tabS_n50.tex)"] = cmp_table("tabS_n50.tex", [x + y for x, y in zip(n50rows(S), n50rows(S50))])
+
 # ---------------------------------------------------------------- report
 nt = sum(v[0] for v in TAB.values()); ntb = sum(len(v[1]) for v in TAB.values())
 lines = ["# VERIFICATION: independent number check of manuscript v5", "",
          "Generated by `manuscript/joc_prep/verify_numbers.py`. Most values are recomputed from the stored",
          "per-row files (`results/khat_fidelity_full.parquet`, `results/bootstrap_null.parquet`,",
          "`results/relative_metrics.parquet`, `results/khat_fidelity_full_m100.parquet`,",
-         "`results/nonproper/relative_metrics.parquet`) and the summaries of two checks",
+         "`results/nonproper/*.parquet`, `results/ari_pairs.parquet`, `results/ari_boot.parquet`, the case-study",
+         "draws `results/case_study/diabetes_draws*.csv` and `diabetes_original.csv`) and the summaries of two checks",
          "(`results/logs/v5check_seed_test.json` and its rows; `results/scaling_timings.json`,",
          "`results/logs/v5check_scaling.json`, `results/logs/v5check_thread_bench.json`).",
          "The script does not import `analyze/08_numbers.py` or `analyze/09_tables.py`, so these checks are",
          "independent of the code that produced the summaries and tables. Exception: the block \"summary files\"",
          "reads `ari_summary.json`, `arm_split.json` and `n50_m100/{bootstrap,fullrange}_summary.json` for",
-         "the transferred ARI, the split into trees and extra resampling and the n = 50 replication.", "",
+         "the transferred ARI, the split into trees and extra resampling and the n = 50 replication, and",
+         "`case_study/diabetes_summary.json` for four values of the original data (marked [summary file]).", "",
          "Conventions reproduced: agreement proportions pooled over evaluations (equal to the mean of the",
          "144 scenario means, since the design is balanced); Wilcoxon signed-rank tests with scipy's default",
          "method on the 144 (or 72, or 18) paired scenario means, differences rounded to 1e-12; partial eta^2",
@@ -794,7 +983,7 @@ lines = ["# VERIFICATION: independent number check of manuscript v5", "",
          "the recomputed value rounded to the printed number of decimals (half-way ties accepted).", "",
          "## Summary", "",
          f"- Prose numbers (abstract, Sections 2-6, table notes, supplementary prose, cover letter): **{nchk} checked, {nbad} mismatches**.",
-         f"- Table cells (Tables 2-4 and S1-S7): **{nt} checked, {ntb} mismatches**.",
+         f"- Table cells (Tables 2-5, S1-S7, S10, S11, S13, S14" + (", S12" if N50D else "; S12 needs SYNTHCLUST_N50") + f"): **{nt} checked, {ntb} mismatches**.",
          f"- Prose numbers tied to one line of the .tex files: **{nloc} of {len(LOC)}**; not tied: **{len(badloc)}**"
          + ("" if not badloc else " (" + "; ".join(f"{x['where']} {x['shown']}" for x in badloc) + ")") + ".",
          f"- Other places printing a checked value (possible repeats, listed below): **{len(REPEATS)}**.",
@@ -804,10 +993,8 @@ lines = ["# VERIFICATION: independent number check of manuscript v5", "",
          "  `05-relative.log`, `06.log`), and the 21 GB.",
          "  Design constants (144 scenarios, 720,000 evaluations, 60,000 pairs per point, 36/48/72 scenarios",
          "  per stratum, B = 30) were checked against the parquet row counts only.",
-         "  Also not checked here: Table 5 (case study) and the cells of Supplementary Tables S8 (complexity),",
-         "  S10 (ARI), S11 (synthesis orders), S12 (n = 50), S13 (trees and extra resampling) and S14",
-         "  (non-proper case study), and the case-study prose (Section 4, except its two simulation repeats).",
-         "  The case-study results did not change in the 22 Dec 2026 rerun (only run times did).", "",
+         "  Also not checked: the leaf counts of the non-proper case-study trees (8 and 7) and facts about the",
+         "  diabetes data taken from the literature (145 patients; 84, 35 and 26 patients, 20 reassigned).", "",
          "## Tables", "", "| Table | cells checked | mismatches |", "|---|---|---|"]
 for k_, (n, bad) in TAB.items():
     lines.append(f"| {k_} | {n} | {len(bad)}{(' ' + str(bad)) if bad else ''} |")
